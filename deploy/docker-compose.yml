@@ -1,0 +1,34 @@
+# Revpay Connect on the server: PostgreSQL plus the Go API.
+# The API listens on 127.0.0.1:${REVPAY_PORT:-8095}; put nginx in front for HTTPS.
+name: revpay
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: revpay
+      POSTGRES_USER: revpay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U revpay -d revpay"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: ${REVPAY_IMAGE:-ghcr.io/x-culture24/avertis_revpay-backend:latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://revpay:${POSTGRES_PASSWORD}@db:5432/revpay?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${REVPAY_PORT:-8095}:8000"
+
+volumes:
+  pgdata:
