@@ -1,0 +1,374 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/api.dart';
+import '../../core/format.dart';
+import '../../core/providers.dart';
+import '../../core/theme.dart';
+import '../../models/models.dart';
+import '../../widgets/common.dart';
+
+/// A line on the invoice being written. Prices exclude VAT, as on the server.
+class Line {
+  Line({required this.name, this.code = '', required this.quantity, required this.price, this.taxType = 'A', this.unit = 'PCS'});
+  String name, code, taxType, unit;
+  double quantity, price;
+
+  /// Same rounding as the server: net = round(qty × price), tax = round(net × rate).
+  int get netCents => (quantity * (price * 100).round()).round();
+  int get taxCents => (netCents * taxTypes[taxType]!.$2 / 100).round();
+  int get totalCents => netCents + taxCents;
+
+  Json toJson() => {
+        'item_name': name,
+        if (code.isNotEmpty) 'item_code': code,
+        'quantity': quantity.toString(),
+        'unit_price': price.toStringAsFixed(2),
+        'tax_type': taxType,
+        'unit_of_measure': unit,
+      };
+}
+
+class CreateInvoiceScreen extends ConsumerStatefulWidget {
+  const CreateInvoiceScreen({super.key});
+
+  @override
+  ConsumerState<CreateInvoiceScreen> createState() => _CreateInvoiceScreenState();
+}
+
+class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
+  final _customer = TextEditingController();
+  final _customerTin = TextEditingController();
+  final _tinKey = GlobalKey<FormFieldState<String>>();
+  final List<Line> _lines = [];
+  String _payment = 'CASH';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _customer.dispose();
+    _customerTin.dispose();
+    super.dispose();
+  }
+
+  int get _net => _lines.fold(0, (s, l) => s + l.netCents);
+  int get _tax => _lines.fold(0, (s, l) => s + l.taxCents);
+
+  Future<void> _editLine([int? index]) async {
+    final line = await showModalBottomSheet<Line>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _LineSheet(initial: index == null ? null : _lines[index]),
+    );
+    if (line == null) return;
+    setState(() => index == null ? _lines.add(line) : _lines[index] = line);
+  }
+
+  Future<void> _submit() async {
+    if (_lines.isEmpty) {
+      toast(context, 'Add at least one item', error: true);
+      return;
+    }
+    if (_tinKey.currentState?.validate() == false) return;
+    setState(() => _busy = true);
+    try {
+      final r = await ref.read(repoProvider).createInvoice({
+        if (_customer.text.trim().isNotEmpty) 'customer_name': _customer.text.trim(),
+        if (_customerTin.text.trim().isNotEmpty) 'customer_tin': _customerTin.text.trim().toUpperCase(),
+        'payment_type': _payment,
+        'items': [for (final l in _lines) l.toJson()],
+      });
+      ref.invalidate(dashboardProvider);
+      ref.invalidate(recentInvoicesProvider);
+      if (!mounted) return;
+      final failed = r.invoice.status == InvoiceStatus.failed;
+      toast(context, r.message.isEmpty ? 'Invoice created' : r.message, error: failed);
+      context.pushReplacement('/invoices/${r.invoice.id}');
+    } catch (e) {
+      if (!mounted) return;
+      final err = ApiException.from(e);
+      final detail = err.fields.values.isEmpty ? '' : '\n${err.fields.entries.map((e) => '${e.key}: ${e.value}').join('\n')}';
+      toast(context, '${err.message}$detail', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _lines.isEmpty || _busy,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await confirm(context, title: 'Discard invoice?', message: 'The items you added will be lost.', action: 'Discard', destructive: true) &&
+            context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('New invoice')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
+          SectionCard(
+            title: 'Customer',
+            padding: const EdgeInsets.all(14),
+            child: Column(children: [
+              TextField(
+                controller: _customer,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Name (optional)', hintText: 'Walk-in customer'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: _tinKey,
+                controller: _customerTin,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(labelText: 'Customer KRA PIN (optional)'),
+                validator: (v) {
+                  final s = (v ?? '').trim().toUpperCase();
+                  return s.isEmpty || RegExp(r'^[A-Z]\d{9}[A-Z]$').hasMatch(s) ? null : 'A KRA PIN is a letter, 9 digits and a letter';
+                },
+              ),
+            ]),
+          ),
+          const SizedBox(height: 24),
+          SectionCard(
+            title: 'Items',
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            trailing: TextButton.icon(onPressed: _editLine, icon: const Icon(Icons.add_rounded), label: const Text('Add item')),
+            child: _lines.isEmpty
+                ? InkWell(
+                    onTap: _editLine,
+                    borderRadius: BorderRadius.circular(12),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 22),
+                      child: Column(children: [
+                        CircleIcon(Icons.add_rounded, size: 52, dark: true),
+                        SizedBox(height: 10),
+                        Text('Add the first item', style: TextStyle(fontWeight: FontWeight.w500)),
+                      ]),
+                    ),
+                  )
+                : Column(children: [
+                    for (var i = 0; i < _lines.length; i++)
+                      Dismissible(
+                        key: ObjectKey(_lines[i]),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 16),
+                          decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(14)),
+                          child: const Icon(Icons.delete_outline, color: Colors.white),
+                        ),
+                        onDismissed: (_) => setState(() => _lines.removeAt(i)),
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          onTap: () => _editLine(i),
+                          leading: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: Colors.white,
+                            child: Text('${i + 1}', style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 13)),
+                          ),
+                          title: Text(_lines[i].name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text('${qty(_lines[i].quantity)} ${_lines[i].unit} × ${amount(_lines[i].price)} · '
+                              '${taxTypes[_lines[i].taxType]!.$1}'),
+                          trailing: Text(amount(_lines[i].totalCents / 100), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    const Text('Tap an item to edit it, swipe left to remove it.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ]),
+          ),
+          const SizedBox(height: 24),
+          SectionCard(
+            title: 'Payment',
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final p in paymentTypes.entries)
+                ChoiceChip(
+                  label: Text(p.value),
+                  selected: _payment == p.key,
+                  showCheckmark: false,
+                  labelStyle: TextStyle(color: _payment == p.key ? Colors.white : AppColors.ink),
+                  onSelected: (_) => setState(() => _payment = p.key),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 24),
+          SectionCard(
+            child: Column(children: [
+              InfoRow('Subtotal', money(_net / 100)),
+              InfoRow('VAT', money(_tax / 100)),
+              const Divider(height: 16),
+              InfoRow('Total', money((_net + _tax) / 100), bold: true),
+            ]),
+          ),
+          const SizedBox(height: 90),
+        ]),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+            child: FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)),
+                      SizedBox(width: 12),
+                      Text('Sending to KRA…'),
+                    ])
+                  : Text(_lines.isEmpty ? 'Issue invoice' : 'Issue invoice · ${money((_net + _tax) / 100)}'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Adds or edits one line, with item search in the catalogue.
+class _LineSheet extends ConsumerStatefulWidget {
+  const _LineSheet({this.initial});
+  final Line? initial;
+
+  @override
+  ConsumerState<_LineSheet> createState() => _LineSheetState();
+}
+
+class _LineSheetState extends ConsumerState<_LineSheet> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.initial?.name);
+  late final _qty = TextEditingController(text: widget.initial == null ? '1' : qty(widget.initial!.quantity));
+  late final _price = TextEditingController(text: widget.initial?.price.toStringAsFixed(2));
+  late String _tax = widget.initial?.taxType ?? 'A';
+  late String _unit = widget.initial?.unit ?? 'PCS';
+  late String _code = widget.initial?.code ?? '';
+  List<CatalogueItem> _suggestions = [];
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _name.dispose();
+    _qty.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  void _search(String q) {
+    _code = '';
+    _debounce?.cancel();
+    if (q.trim().length < 2) {
+      setState(() => _suggestions = []);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final r = await ref.read(repoProvider).items(q.trim());
+        if (mounted && _name.text.trim() == q.trim()) setState(() => _suggestions = r.take(5).toList());
+      } catch (_) {
+        // Suggestions are a convenience; typing the item works without them.
+      }
+    });
+  }
+
+  void _pick(CatalogueItem it) {
+    setState(() {
+      _name.text = it.name;
+      _code = it.code;
+      if (taxTypes.containsKey(it.taxType)) _tax = it.taxType;
+      if (units.contains(it.unit)) _unit = it.unit;
+      if (it.price != null) _price.text = it.price!.toStringAsFixed(2);
+      _suggestions = [];
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final decimal = [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}'))];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+      child: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SheetTitle(widget.initial == null ? 'Add item' : 'Edit item', subtitle: 'Prices are before VAT.'),
+            TextFormField(
+              controller: _name,
+              autofocus: widget.initial == null,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: _search,
+              decoration: const InputDecoration(labelText: 'Item', hintText: 'Name or search the catalogue'),
+              validator: (v) => (v ?? '').trim().isEmpty ? 'Enter the item name' : null,
+            ),
+            for (final s in _suggestions)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: Text(s.name),
+                subtitle: Text([s.code, if (s.price != null) money(s.price), taxTypes[s.taxType]?.$1 ?? ''].join(' · ')),
+                onTap: () => _pick(s),
+              ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _qty,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: decimal,
+                  decoration: const InputDecoration(labelText: 'Quantity'),
+                  validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : 'More than 0',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _unit,
+                  decoration: const InputDecoration(labelText: 'Unit'),
+                  items: [for (final u in units) DropdownMenuItem(value: u, child: Text(u))],
+                  onChanged: (v) => setState(() => _unit = v!),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _price,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
+              decoration: const InputDecoration(labelText: 'Unit price before VAT', prefixText: 'KES '),
+              validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : 'Enter a price',
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _tax,
+              decoration: const InputDecoration(labelText: 'Tax type'),
+              items: [for (final t in taxTypes.entries) DropdownMenuItem(value: t.key, child: Text('${t.key} · ${t.value.$1}'))],
+              onChanged: (v) => setState(() => _tax = v!),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: () {
+                if (!_form.currentState!.validate()) return;
+                Navigator.pop(
+                  context,
+                  Line(
+                    name: _name.text.trim(),
+                    code: _code,
+                    quantity: double.parse(_qty.text),
+                    price: double.parse(_price.text),
+                    taxType: _tax,
+                    unit: _unit,
+                  ),
+                );
+              },
+              child: Text(widget.initial == null ? 'Add to invoice' : 'Save'),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
