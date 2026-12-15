@@ -180,12 +180,14 @@ void main() {
     c.read(routerProvider).push('/result',
         extra: ResultArgs(
           title: 'Invoice approved',
-          message: 'KRA approved your invoice. The receipt is ready to share.',
+          // Same invoice as the step-by-step screenshots (15–17, 10).
+          message: 'KRA approved your invoice. The receipt is ready to share.\n\n'
+              'Sandbox: not a valid tax invoice until your business is approved for KRA production.',
           details: [
-            ('Customer', '${inv['customer_name']}'),
-            ('Amount', money(toDouble(inv['total_amount']))),
+            ('Customer', 'Chebet Cafe'),
+            ('Amount', 'KES 1,183.20'),
             ('KRA receipt', '${inv['receipt_no'] ?? ''}'),
-            ('Invoice no.', '#000004'),
+            ('Invoice no.', '#000005'),
           ],
           primaryLabel: 'View invoice',
           primaryLocation: '/invoices/${inv['id']}',
