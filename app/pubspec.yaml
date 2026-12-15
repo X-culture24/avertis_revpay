@@ -1,7 +1,7 @@
 name: revpay_connect
 description: "Revpay Connect: KRA eTIMS invoicing."
 publish_to: 'none'
-version: 2.5.0+6
+version: 2.5.1+7
 
 environment:
   sdk: ^3.13.5

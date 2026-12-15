@@ -282,30 +282,52 @@ class _Delivery extends StatelessWidget {
 /// Asks for one line of text; null when cancelled.
 Future<String?> _ask(BuildContext context,
     {required String title, required String label, String? hint, String initial = '', TextInputType? keyboard}) async {
-  final c = TextEditingController(text: initial);
   final r = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.of(ctx).viewInsets.bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SheetTitle(title),
-        TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: keyboard,
-          decoration: InputDecoration(labelText: label, hintText: hint),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Continue')),
-      ]),
-    ),
+    builder: (_) => _AskSheet(title: title, label: label, hint: hint, initial: initial, keyboard: keyboard),
   );
-  c.dispose();
   return r == null || r.isEmpty ? null : r;
+}
+
+/// Owns its text controller, so it is disposed only after the closing animation.
+class _AskSheet extends StatefulWidget {
+  const _AskSheet({required this.title, required this.label, this.hint, required this.initial, this.keyboard});
+  final String title, label, initial;
+  final String? hint;
+  final TextInputType? keyboard;
+
+  @override
+  State<_AskSheet> createState() => _AskSheetState();
+}
+
+class _AskSheetState extends State<_AskSheet> {
+  late final _c = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.of(context).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SheetTitle(widget.title),
+          TextField(
+            controller: _c,
+            autofocus: true,
+            keyboardType: widget.keyboard,
+            decoration: InputDecoration(labelText: widget.label, hintText: widget.hint),
+            onSubmitted: (v) => Navigator.pop(context, v.trim()),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () => Navigator.pop(context, _c.text.trim()), child: const Text('Continue')),
+        ]),
+      );
 }
 
 /// Shows a secret once, with a copy button.

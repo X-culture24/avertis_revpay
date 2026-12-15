@@ -40,13 +40,13 @@ class _Tokens implements TokenStore {
 
 /// Answers every request from fixtures.json.
 class _FixtureApi extends ApiClient {
-  _FixtureApi(TokenStore t) : super(baseUrl: 'http://fixture', tokens: t);
+  _FixtureApi(TokenStore t) : super(baseUrl: 'http://45.140.200.22:8095', tokens: t);
 
   @override
   Future<Map<String, dynamic>> send(String method, String path,
       {Object? body, Map<String, dynamic>? query, bool auth = true}) async {
     final key = RegExp(r'^/invoices/[0-9a-f-]{36}/$').hasMatch(path) ? '/invoices/ID/' : path;
-    final v = fixtures[key];
+    final v = fixtures['$method $key'] ?? fixtures[key];
     if (v == null) throw ApiException('No fixture for $path');
     return (v as Map).cast<String, dynamic>();
   }
@@ -63,6 +63,11 @@ Future<void> _loadFonts() async {
   final icons = File('$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
   await loader.load();
+  // API keys and secrets are shown in 'monospace'; the test engine has none, so use the Mac's.
+  final mono = File('/System/Library/Fonts/SFNSMono.ttf');
+  if (mono.existsSync()) {
+    await (FontLoader('monospace')..addFont(Future.value(ByteData.sublistView(mono.readAsBytesSync())))).load();
+  }
 }
 
 Future<ProviderContainer> _app(WidgetTester tester, {bool signedIn = true}) async {
@@ -289,5 +294,45 @@ void main() {
     final c = await _app(tester);
     c.read(routerProvider).go('/settings');
     await _shot(tester, '13-more');
+  });
+
+  testWidgets('integrations menu', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).go('/settings');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Developer API'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await _shot(tester, '21-integrations');
+  });
+
+  testWidgets('import done', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).push('/result',
+        extra: const ResultArgs(
+          title: '3 invoices issued',
+          message: 'They are on their way to KRA. Follow each one in Invoices; Revpay retries automatically if KRA does not answer.',
+          details: [
+            ('File', 'december-sales.xlsx'),
+            ('Total', 'KES 9,831.20'),
+            ('Skipped, already issued', '1'),
+          ],
+          primaryLabel: 'View invoices',
+          primaryLocation: '/invoices',
+        ));
+    await _shot(tester, '22-import-done');
+  });
+
+  testWidgets('new api key', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).push('/settings/developer');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New key'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Odoo');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    await _shot(tester, '23-api-key');
   });
 }

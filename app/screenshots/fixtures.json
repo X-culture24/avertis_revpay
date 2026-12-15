@@ -604,5 +604,14 @@
         }
       ]
     }
+  },
+  "POST /api-keys/": {
+    "success": true,
+    "data": {
+      "id": "7c1e0b52-3f7a-4d0e-9a51-2b8f6c0d4e91",
+      "name": "Odoo",
+      "prefix": "rvp_test_Vm8",
+      "key": "rvp_test_Vm8rT2xQk9Lw4ZbN6pHc3JfY7sDa1GuE5oKi0WnB"
+    }
   }
 }

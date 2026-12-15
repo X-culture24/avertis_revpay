@@ -131,7 +131,7 @@ class SettingsScreen extends ConsumerWidget {
         MenuGroup(children: [
           MenuRow(icon: Icons.logout_rounded, title: 'Sign out', danger: true, onTap: () => _signOut(context, ref)),
         ]),
-        const Center(child: Text('$appName · version 2.0.0', style: TextStyle(color: AppColors.muted, fontSize: 12))),
+        const Center(child: Text('$appName · version $appVersion', style: TextStyle(color: AppColors.muted, fontSize: 12))),
       ]),
     );
   }

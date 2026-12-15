@@ -20,9 +20,13 @@ KRA eTIMS invoicing: a Go API (`backend/`) and a Flutter mobile app (`app/`), se
 |---|---|---|---|
 | <img src="docs/screenshots/11-success.png" width="200"> | <img src="docs/screenshots/08-invoices.png" width="200"> | <img src="docs/screenshots/09-invoice.png" width="200"> | <img src="docs/screenshots/14-credit-note.png" width="200"> |
 
-| Pick several items | Import invoices | Developer API | Reports | More |
-|---|---|---|---|---|
-| <img src="docs/screenshots/18-pick-items.png" width="200"> | <img src="docs/screenshots/19-import.png" width="200"> | <img src="docs/screenshots/20-developer-api.png" width="200"> | <img src="docs/screenshots/12-reports.png" width="200"> | <img src="docs/screenshots/13-more.png" width="200"> |
+| Reports | More | Integrations | Pick several items |
+|---|---|---|---|
+| <img src="docs/screenshots/12-reports.png" width="200"> | <img src="docs/screenshots/13-more.png" width="200"> | <img src="docs/screenshots/21-integrations.png" width="200"> | <img src="docs/screenshots/18-pick-items.png" width="200"> |
+
+| Import invoices | Import finished | Developer API | New API key |
+|---|---|---|---|
+| <img src="docs/screenshots/19-import.png" width="200"> | <img src="docs/screenshots/22-import-done.png" width="200"> | <img src="docs/screenshots/20-developer-api.png" width="200"> | <img src="docs/screenshots/23-api-key.png" width="200"> |
 
 **Logo and splash.** The app logo is the green "rp" mark with the RevPay wordmark (`app/assets/brand/`, from logo option 3), also used for the Android launcher icon. Every launch opens on a white splash where the logo beats like a heart for about two seconds, before onboarding or sign-in.
 
@@ -125,13 +129,13 @@ To roll back, set `REVPAY_IMAGE=ghcr.io/x-culture24/avertis_revpay-backend:<sha>
 
 ## Many invoices at once, and connecting other systems
 
-Three ways in besides typing an invoice, all under **More → Integrations**:
+Three ways in besides typing an invoice. Import and the API are under **More → Integrations** (*Integrations*):
 
 **1. Pick several items.** On a new invoice, the list icon next to *Add item* opens your catalogue with a quantity stepper on every item. Set the quantities for the whole order and add them in one tap (*Pick several items*). Adding the same item again adds to its quantity.
 
 **2. Import from Excel or CSV.** *Import invoices* and *Import items* take a spreadsheet of up to 5,000 rows.
 - Download the template (Excel or CSV) from the same screen. Invoices: one row per item, rows with the same `reference` become one invoice (`reference, customer_name, customer_pin, payment_type, item_code, item_name, quantity, unit_price, tax_type, unit`). Items: `item_code, item_name, unit_price, tax_type, unit, category`.
-- The file is checked first: how many invoices are ready, already issued and wrong, with the row number and reason for each problem (*Import invoices*). Nothing is issued until you confirm.
+- The file is checked first: how many invoices are ready, already issued and wrong, with the row number and reason for each problem (*Import invoices*). Nothing is issued until you confirm; the result screen gives the number issued and the total (*Import finished*).
 - The reference becomes the invoice's external reference, so a file uploaded twice never issues anything twice. Imported invoices go to KRA in the background with the usual retries.
 - Items with a code you already have are updated; new ones are added. Each business now has its own catalogue (the shared starter list still shows underneath).
 
@@ -139,7 +143,7 @@ Three ways in besides typing an invoice, all under **More → Integrations**:
 
 | | |
 |---|---|
-| Keys | Created in the app per system, shown once, stored only as a SHA-256 hash, revocable. `rvp_test_…` in sandbox, `rvp_live_…` in production. Send as `Authorization: Bearer rvp_…`. |
+| Keys | Created in the app per system (*New key*, a name such as "Shop till", then a confirmation), shown once with a copy button (*New API key*), stored only as a SHA-256 hash, revocable. `rvp_test_…` in sandbox, `rvp_live_…` in production. Send as `Authorization: Bearer rvp_…`. |
 | Endpoints | `POST /api/v1/invoices` (one, waits for KRA; `?wait=false` to queue), `POST /api/v1/invoices/batch` (up to 500, queued), `GET /api/v1/invoices`, `GET /api/v1/invoices/{id}`, `GET /api/v1/invoices/ref/{external_ref}`, `POST /api/v1/invoices/{id}/resend`, `GET`/`PUT /api/v1/items` (up to 1,000). Credit notes: `transaction_type: refund` with `original_external_ref` and `refund_reason`. |
 | No duplicates | Every invoice carries the caller's `external_ref`, unique per business. Sending it again returns the first invoice (`200`, `duplicate: true`, `Idempotent-Replayed: true`), so a till can always resend after a dropped connection. |
 | Webhook | One URL per business. `invoice.confirmed` and `invoice.failed` (and `ping` from *Send test*) are POSTed with `Revpay-Signature: t=<unix>,v1=<HMAC-SHA256 of "t.body">`. Failed deliveries retry up to 8 times with growing waits; the last 20 show in the app. Only public addresses are allowed. |
