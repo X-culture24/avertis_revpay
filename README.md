@@ -12,13 +12,17 @@ KRA eTIMS invoicing: a Go API (`backend/`) and a Flutter mobile app (`app/`), se
 |---|---|---|---|
 | <img src="docs/screenshots/04-register-you.png" width="200"> | <img src="docs/screenshots/05-register-business.png" width="200"> | <img src="docs/screenshots/06-sign-in.png" width="200"> | <img src="docs/screenshots/07-home.png" width="200"> |
 
-| Invoices | Invoice | Confirm | Invoice approved |
+| New invoice | Add an item | Ready to issue | Confirm |
 |---|---|---|---|
-| <img src="docs/screenshots/08-invoices.png" width="200"> | <img src="docs/screenshots/09-invoice.png" width="200"> | <img src="docs/screenshots/10-confirm.png" width="200"> | <img src="docs/screenshots/11-success.png" width="200"> |
+| <img src="docs/screenshots/15-new-invoice.png" width="200"> | <img src="docs/screenshots/16-add-item.png" width="200"> | <img src="docs/screenshots/17-invoice-ready.png" width="200"> | <img src="docs/screenshots/10-confirm.png" width="200"> |
 
-| Credit note | Reports | More |
-|---|---|---|
-| <img src="docs/screenshots/14-credit-note.png" width="200"> | <img src="docs/screenshots/12-reports.png" width="200"> | <img src="docs/screenshots/13-more.png" width="200"> |
+| Invoice approved | Invoices | Invoice | Credit note |
+|---|---|---|---|
+| <img src="docs/screenshots/11-success.png" width="200"> | <img src="docs/screenshots/08-invoices.png" width="200"> | <img src="docs/screenshots/09-invoice.png" width="200"> | <img src="docs/screenshots/14-credit-note.png" width="200"> |
+
+| Reports | More |
+|---|---|
+| <img src="docs/screenshots/12-reports.png" width="200"> | <img src="docs/screenshots/13-more.png" width="200"> |
 
 **Logo and splash.** The app logo is the green "rp" mark with the RevPay wordmark (`app/assets/brand/`, from logo option 3), also used for the Android launcher icon. Every launch opens on a white splash where the logo beats like a heart for about two seconds, before onboarding or sign-in.
 
@@ -48,7 +52,7 @@ cd app && flutter test screenshots --update-goldens   # writes docs/screenshots/
 
 | Part | State |
 |---|---|
-| API | Deployed on the server (`~/revpay`), commit `c33efc9`, healthy. Updated by `update.sh` from GHCR every minute. |
+| API | Deployed on the server (`~/revpay`), healthy, running the latest commit on `main`. Updated by `update.sh` from GHCR every minute. |
 | Database | PostgreSQL 17 container on the same server, healthy. |
 | Public address | `http://45.140.200.22:8095` (the server's IP, plain HTTP; `REVPAY_BIND=0.0.0.0` in `.env`). A domain with HTTPS (planned: `revpay.sdics.tech`) comes later. |
 | Android app | APK built with the new design; it points at `http://45.140.200.22:8095`. The address can also be changed on the sign-in screen (server icon). |
@@ -118,3 +122,31 @@ docker compose up -d
 The API listens on `127.0.0.1:8095`. Expose it with an nginx site that proxies a domain to that port and has a TLS certificate, or, for testing, set `REVPAY_BIND=0.0.0.0` in `.env` to serve it on the server's IP over plain HTTP.
 
 To roll back, set `REVPAY_IMAGE=ghcr.io/x-culture24/avertis_revpay-backend:<sha>` in `.env` and run `docker compose up -d`.
+
+## Issuing an invoice, step by step
+
+1. **Start a new invoice.** Tap the black **+** in the middle of the bottom bar, or **New invoice** on the home card. The form opens empty (*New invoice*).
+2. **Customer (optional).** Type the customer's name, or leave it blank for a walk-in customer. If the customer wants to claim the VAT, enter their KRA PIN; the app checks the format (a letter, 9 digits, a letter) before anything is sent.
+3. **Add each item.** Tap **Add the first item** or **Add item**. Type the item name (it also searches your saved catalogue and fills in the price and tax type), the quantity and unit, the unit price before VAT and the tax type (A 16%, B 8%, C zero rated, D exempt, E special), then **Add to invoice** (*Add an item*). Tap a line to change it; swipe it left to remove it.
+4. **Payment.** Choose how the customer paid: cash, mobile money, card, bank transfer or credit sale.
+5. **Check the totals.** Subtotal, VAT and total are worked out as you go, rounded the same way the server and KRA round them. The button at the bottom shows the total (*Ready to issue*).
+6. **Issue.** Tap **Issue invoice**. A confirmation shows the customer, number of items, payment and total, and says the invoice cannot be edited afterwards (*Confirm*). In sandbox it also says the invoice is a test.
+7. **KRA answers.** The invoice is signed and sent to KRA eTIMS straight away. The result screen says one of three things:
+   - **Approved:** KRA's receipt number, with **View invoice** to open it, share the PDF or show the receipt and its QR code (*Invoice approved*).
+   - **Saved, sending automatically:** KRA did not answer in time; the server keeps retrying in the background, waiting longer each time, and the invoice page shows the attempt number.
+   - **Not accepted:** KRA's reason in plain words; fix the problem and tap **Resend** on the invoice.
+8. **Afterwards.** The invoice appears in *Invoices* with its status. If goods come back or a price was wrong, open the approved invoice and issue a **Credit note** for all or part of it.
+
+## The problem, and how Revpay solves it
+
+| Problem | How Revpay solves it |
+|---|---|
+| **Every business must issue invoices through KRA eTIMS.** Expenses not backed by an eTIMS invoice cannot be claimed against tax, so customers ask for them, but connecting a till or accounting system to eTIMS is technical (device initialisation, communication keys, KRA's codes and payload formats). | Revpay is the connection. Register the business and its KRA device once in the app; the Go API initialises the device with KRA, stores its communication key encrypted, and turns every invoice into the exact eTIMS payload. The business owner only fills in a normal invoice on a phone. |
+| **Small businesses have no computer or POS.** Most KRA tools assume a desktop or a till. | The whole flow runs on an Android phone: register, add items, issue, share the receipt as a PDF, see reports. Large type, a black-and-white design and a confirmation before each step keep it simple. |
+| **KRA's system is not always reachable.** A failed call usually means the invoice is lost or issued twice. | Every invoice is saved before it is sent. If KRA does not answer, a background worker retries with growing waits, and the invoice page shows exactly where it stands. Invoice numbers are unique per device, so a retry never creates a duplicate. |
+| **KRA rejections are hard to understand.** eTIMS answers with codes. | The app shows KRA's reason in plain words with what to fix (device, customer PIN or items), and a **Resend** button. |
+| **Mistakes and returns.** An issued eTIMS invoice cannot be edited or deleted. | Credit notes: reverse an approved invoice in full or part with KRA's reason. The server refuses credits larger than what is left, so the books cannot go negative by mistake, and the reports deduct credits from sales and VAT. |
+| **Knowing what is owed to KRA.** VAT has to be added up from many receipts. | The home card and Reports show revenue and VAT for any period, by tax type and by item, with credit notes netted out, and export to Excel for the accountant. |
+| **Going live safely.** Businesses need to test before KRA approves them for production. | Sandbox mode: everything works against KRA's test system, and the app says clearly on every invoice that it is a test and lists the steps to production approval. Switching to production is one server setting. |
+| **Branches and several tills.** | One business can have several KRA devices, online (OSCU) or virtual (VSCU, sent in batches), each managed from **More → KRA devices**. |
+

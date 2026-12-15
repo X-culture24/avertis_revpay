@@ -193,14 +193,34 @@ void main() {
     await _shot(tester, '11-success');
   });
 
-  testWidgets('confirm', (tester) async {
-    await _app(tester);
-    final ctx = tester.element(find.byType(Scaffold).first);
-    confirm(ctx,
-        title: 'Issue this invoice?',
-        message: 'It will be sent to KRA straight away. An issued invoice cannot be edited.',
-        action: 'Issue',
-        details: const [('Customer', 'Chebet Cafe'), ('Items', '2'), ('Paid by', 'Card'), ('Total', 'KES 4,881.60')]);
+  // Issuing an invoice, step by step: empty form, adding an item, the
+  // finished form, then the confirmation the Issue button opens.
+  testWidgets('new invoice steps', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).push('/invoices/new');
+    await _shot(tester, '15-new-invoice');
+
+    Future<void> add(String name, String qty, String price, {bool shoot = false}) async {
+      await tester.tap(find.text('Add item').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Item'), name);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Quantity'), qty);
+      await tester.enterText(find.widgetWithText(TextField, 'Unit price before VAT'), price);
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      if (shoot) await _shot(tester, '16-add-item');
+      await tester.tap(find.text('Add to invoice'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.enterText(find.widgetWithText(TextField, 'Name (optional)'), 'Chebet Cafe');
+    await add('Milk 500ml', '12', '55', shoot: true);
+    await add('Bread 400g', '6', '60');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.text('Card'));
+    await _shot(tester, '17-invoice-ready');
+
+    await tester.tap(find.textContaining('Issue invoice'));
     await _shot(tester, '10-confirm');
   });
 
