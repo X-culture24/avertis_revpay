@@ -343,19 +343,23 @@ func (a *API) invoice(w http.ResponseWriter, r *http.Request) {
 }
 
 type invoiceIn struct {
-	CustomerName      string          `json:"customer_name"`
-	CustomerTIN       string          `json:"customer_tin"`
-	PaymentType       string          `json:"payment_type"`
-	ReceiptType       string          `json:"receipt_type"`
-	TransactionType   string          `json:"transaction_type"`
-	Currency          string          `json:"currency"`
-	IsCopy            bool            `json:"is_copy"`
-	OriginalReceiptNo string          `json:"original_receipt_no"`
-	OriginalInvoiceID *uuid.UUID      `json:"original_invoice_id"`
-	RefundReason      string          `json:"refund_reason"`
-	TransactionDate   *time.Time      `json:"transaction_date"`
-	TotalAmount       flexDecimal     `json:"total_amount"`
-	Items             []invoiceItemIn `json:"items"`
+	CustomerName      string     `json:"customer_name"`
+	CustomerTIN       string     `json:"customer_tin"`
+	PaymentType       string     `json:"payment_type"`
+	ReceiptType       string     `json:"receipt_type"`
+	TransactionType   string     `json:"transaction_type"`
+	Currency          string     `json:"currency"`
+	IsCopy            bool       `json:"is_copy"`
+	OriginalReceiptNo string     `json:"original_receipt_no"`
+	OriginalInvoiceID *uuid.UUID `json:"original_invoice_id"`
+	RefundReason      string     `json:"refund_reason"`
+	SupplierInvoiceNo string     `json:"supplier_invoice_no"`
+	// Reverse invoices may name the seller as supplier_* instead.
+	SupplierName    string          `json:"supplier_name"`
+	SupplierTIN     string          `json:"supplier_tin"`
+	TransactionDate *time.Time      `json:"transaction_date"`
+	TotalAmount     flexDecimal     `json:"total_amount"`
+	Items           []invoiceItemIn `json:"items"`
 }
 
 type invoiceItemIn struct {
@@ -371,7 +375,13 @@ func (in invoiceIn) toNew() service.NewInvoice {
 	n := service.NewInvoice{CustomerName: in.CustomerName, CustomerTIN: in.CustomerTIN, PaymentType: in.PaymentType,
 		ReceiptType: in.ReceiptType, TransactionType: in.TransactionType, Currency: in.Currency, IsCopy: in.IsCopy,
 		OriginalReceiptNo: in.OriginalReceiptNo, TransactionDate: in.TransactionDate,
-		OriginalInvoiceID: in.OriginalInvoiceID, RefundReason: in.RefundReason}
+		OriginalInvoiceID: in.OriginalInvoiceID, RefundReason: in.RefundReason, SupplierInvoiceNo: in.SupplierInvoiceNo}
+	if n.CustomerName == "" {
+		n.CustomerName = in.SupplierName
+	}
+	if n.CustomerTIN == "" {
+		n.CustomerTIN = in.SupplierTIN
+	}
 	if in.TotalAmount.Set {
 		n.TotalAmount = &in.TotalAmount.Decimal
 	}
@@ -436,14 +446,27 @@ func (a *API) loadInvoice(w http.ResponseWriter, r *http.Request) (model.Invoice
 	return v, true
 }
 
+// loadIssued loads an invoice whose receipt may be shown. KRA's TIS
+// specification (section 10) forbids a receipt of any type before the SCU
+// has answered, so until KRA confirms the invoice there is no receipt.
+func (a *API) loadIssued(w http.ResponseWriter, r *http.Request) (model.Invoice, bool) {
+	v, good := a.loadInvoice(w, r)
+	if good && !receipt.Issuable(v) {
+		fail(w, http.StatusConflict, "KRA has not confirmed this invoice yet, so there is no receipt to show. "+
+			"It will be ready once KRA approves it.", "receipt_not_ready")
+		return v, false
+	}
+	return v, good
+}
+
 func (a *API) receipt(w http.ResponseWriter, r *http.Request) {
-	if v, good := a.loadInvoice(w, r); good {
+	if v, good := a.loadIssued(w, r); good {
 		ok(w, receipt.Mobile(v, companyFrom(r)))
 	}
 }
 
 func (a *API) receiptPrint(w http.ResponseWriter, r *http.Request) {
-	v, good := a.loadInvoice(w, r)
+	v, good := a.loadIssued(w, r)
 	if !good {
 		return
 	}
@@ -465,7 +488,7 @@ func attachment(w http.ResponseWriter, contentType, name string, body []byte) {
 }
 
 func (a *API) invoicePDF(w http.ResponseWriter, r *http.Request) {
-	v, good := a.loadInvoice(w, r)
+	v, good := a.loadIssued(w, r)
 	if !good {
 		return
 	}

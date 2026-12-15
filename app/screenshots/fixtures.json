@@ -1,617 +1,1183 @@
 {
-  "/auth/me/": {
-    "data": {
-      "user": {
-        "company": {
-          "business_address": "Moi Avenue, Eldoret",
-          "business_type": "Retail",
-          "company_name": "Mama Mboga Supplies Ltd",
-          "contact_email": "demo@revpay.test",
-          "contact_person": "Jane Wanjiru",
-          "contact_phone": "0712345678",
-          "id": "dc6a7c6b-93e1-4bff-b439-b476d3bd6ccc",
-          "is_sandbox": true,
-          "onboarding_date": "2026-12-15T10:36:22.393465+03:00",
-          "status": "active",
-          "tin": "P051234567X"
-        },
-        "date_joined": "2026-12-15T10:36:22.393465+03:00",
-        "email": "demo@revpay.test",
-        "first_name": "Jane",
-        "full_name": "Jane Wanjiru",
-        "id": 1,
-        "is_staff": false,
-        "last_name": "Wanjiru"
-      }
+ "/auth/me/": {
+  "data": {
+   "user": {
+    "company": {
+     "business_address": "Moi Avenue, Eldoret",
+     "business_type": "Retail",
+     "company_name": "Mama Mboga Supplies Ltd",
+     "contact_email": "demo@revpay.test",
+     "contact_person": "Jane Wanjiru",
+     "contact_phone": "0712345678",
+     "id": "fde1ae19-0b83-47e7-928f-e0dfd5bdf1e1",
+     "is_sandbox": true,
+     "onboarding_date": "2026-12-15T15:58:43.714612+03:00",
+     "status": "active",
+     "tin": "P051234567X"
     },
-    "success": true
+    "date_joined": "2026-12-15T15:58:43.714612+03:00",
+    "email": "demo@revpay.test",
+    "first_name": "Jane",
+    "full_name": "Jane Wanjiru",
+    "id": 1,
+    "is_staff": false,
+    "last_name": "Wanjiru"
+   }
   },
-  "/dashboard/stats/": {
-    "data": {
-      "company": {
-        "business_address": "Moi Avenue, Eldoret",
-        "business_type": "Retail",
-        "company_name": "Mama Mboga Supplies Ltd",
-        "contact_email": "demo@revpay.test",
-        "contact_person": "Jane Wanjiru",
-        "contact_phone": "0712345678",
-        "id": "dc6a7c6b-93e1-4bff-b439-b476d3bd6ccc",
-        "is_sandbox": true,
-        "onboarding_date": "2026-12-15T10:36:22.393465+03:00",
-        "status": "active",
-        "tin": "P051234567X"
-      },
-      "devices": {
-        "active": 1,
-        "failed": 0,
-        "pending": 0,
-        "total": 1
-      },
-      "failed_invoices": 0,
-      "integration_mode": "oscu",
-      "last_sync": "2026-12-15T07:36:22.404552Z",
-      "month_revenue": 33151.2,
-      "pending_invoices": 0,
-      "success_rate": 100,
-      "successful_invoices": 4,
-      "today_invoices": 4,
-      "total_invoices": 4,
-      "total_revenue": 33151.2,
-      "total_tax": 1211.2
+  "success": true
+ },
+ "/dashboard/stats/": {
+  "data": {
+   "company": {
+    "business_address": "Moi Avenue, Eldoret",
+    "business_type": "Retail",
+    "company_name": "Mama Mboga Supplies Ltd",
+    "contact_email": "demo@revpay.test",
+    "contact_person": "Jane Wanjiru",
+    "contact_phone": "0712345678",
+    "id": "fde1ae19-0b83-47e7-928f-e0dfd5bdf1e1",
+    "is_sandbox": true,
+    "onboarding_date": "2026-12-15T15:58:43.714612+03:00",
+    "status": "active",
+    "tin": "P051234567X"
+   },
+   "devices": {
+    "active": 1,
+    "failed": 0,
+    "pending": 0,
+    "total": 1
+   },
+   "failed_invoices": 0,
+   "integration_mode": "oscu",
+   "last_sync": "2026-12-15T12:58:43.727082Z",
+   "month_revenue": 34362.4,
+   "pending_invoices": 0,
+   "success_rate": 100,
+   "successful_invoices": 4,
+   "today_invoices": 4,
+   "total_invoices": 4,
+   "total_revenue": 34362.4,
+   "total_tax": 2422.4
+  },
+  "success": true
+ },
+ "/invoices/": {
+  "count": 5,
+  "data": [
+   {
+    "created_at": "2026-12-15T15:58:43.876376+03:00",
+    "cu_invoice_no": "KRACU0197466443/4",
+    "currency": "KES",
+    "customer_name": "",
+    "customer_tin": "",
+    "device": {
+     "device_type": "oscu",
+     "id": "f7716fff-f384-48c2-9f34-69c5c2eb0aa9",
+     "serial_number": "RVP-OSCU-0001",
+     "status": "active"
     },
-    "success": true
-  },
-  "/invoices/": {
-    "count": 4,
-    "data": [
-      {
-        "created_at": "2026-12-15T10:36:35.606207+03:00",
-        "currency": "KES",
-        "customer_name": "Walk-in customer",
-        "customer_tin": "",
-        "device": {
-          "device_type": "oscu",
-          "id": "48927484-78da-4361-85ab-f3d817492bd2",
-          "serial_number": "RVP-OSCU-0001",
-          "status": "active"
-        },
-        "error_message": "",
-        "id": "05e8b108-5cb7-41d1-a525-db2e2864fadd",
-        "integration_mode": "OSCU",
-        "internal_data": "927c3c01338de6a4d8de82a44ca962d8061f8e311e8639bc357bea1091644c33",
-        "invoice_no": "RVP-OSCU-0001-20261215-000004",
-        "is_copy": false,
-        "items": [
-          {
-            "id": "ccdb78c0-abe4-4681-ac19-1e4f9a80eda0",
-            "item_code": "SUG-2",
-            "item_name": "Sugar 2kg",
-            "line_total": 1101.6,
-            "quantity": 3,
-            "tax_amount": 81.6,
-            "tax_rate": 8.0,
-            "tax_type": "B",
-            "total_price": 1020.0,
-            "unit_of_measure": "PCS",
-            "unit_price": 340.0
-          }
-        ],
-        "original_receipt_no": "",
-        "payment_type": "MOBILE",
-        "qr_code_data": "P051234567X|RVP-OSCU-0001-20261215-000004|2026121545679049|1101.60|20261215103635|RVP-OSCU-0001",
-        "receipt_no": "2026121545679049",
-        "receipt_signature": "6a61d49e6b88e9f87ad92bfca2912d6da971c42b0814e9a731dbb85c92da9e94a48d59f746f01d6932f69001ec6f8acae4c46eaa1e504186cc7778ef9bef6d9a",
-        "receipt_type": "normal",
-        "retry_count": 0,
-        "status": "confirmed",
-        "synced_at": "2026-12-15T10:36:35.609816+03:00",
-        "tax_amount": 81.6,
-        "tin": "P051234567X",
-        "total_amount": 1101.6,
-        "transaction_date": "2026-12-15T10:36:35.606123+03:00",
-        "transaction_type": "sale",
-        "updated_at": "2026-12-15T10:36:35.60993+03:00"
-      },
-      {
-        "created_at": "2026-12-15T10:36:35.552207+03:00",
-        "currency": "KES",
-        "customer_name": "Kipchoge Hardware",
-        "customer_tin": "P052345678Y",
-        "device": {
-          "device_type": "oscu",
-          "id": "48927484-78da-4361-85ab-f3d817492bd2",
-          "serial_number": "RVP-OSCU-0001",
-          "status": "active"
-        },
-        "error_message": "",
-        "id": "517eecf8-a696-482d-b597-a023abada76e",
-        "integration_mode": "OSCU",
-        "internal_data": "5fb17351d6a12399520a8b7be8288dde918365995e3e652c83b7f25319c743fa",
-        "invoice_no": "RVP-OSCU-0001-20261215-000003",
-        "is_copy": false,
-        "items": [
-          {
-            "id": "4d587c29-f856-481a-b3b5-aca89c5a50e2",
-            "item_code": "NAIL-1",
-            "item_name": "Nails 1kg",
-            "line_total": 1188.0,
-            "quantity": 5,
-            "tax_amount": 88.0,
-            "tax_rate": 8.0,
-            "tax_type": "B",
-            "total_price": 1100.0,
-            "unit_of_measure": "PCS",
-            "unit_price": 220.0
-          },
-          {
-            "id": "9c803255-d4dd-4ee1-a42f-d3e874c03896",
-            "item_code": "CEM-50",
-            "item_name": "Cement 50kg",
-            "line_total": 9180.0,
-            "quantity": 10,
-            "tax_amount": 680.0,
-            "tax_rate": 8.0,
-            "tax_type": "B",
-            "total_price": 8500.0,
-            "unit_of_measure": "PCS",
-            "unit_price": 850.0
-          }
-        ],
-        "original_receipt_no": "",
-        "payment_type": "MOBILE",
-        "qr_code_data": "P051234567X|RVP-OSCU-0001-20261215-000003|2026121545677712|10368.00|20261215103635|RVP-OSCU-0001|P052345678Y",
-        "receipt_no": "2026121545677712",
-        "receipt_signature": "a35a51ca418d10c36504d60db8fe1455fed83abbc4d8a3dad16260fc6ff8f066d7a3116a5c9cb219507267898904751ea9d87cb68431a3ab76520a732d33a24a",
-        "receipt_type": "normal",
-        "retry_count": 0,
-        "status": "confirmed",
-        "synced_at": "2026-12-15T10:36:35.562765+03:00",
-        "tax_amount": 768.0,
-        "tin": "P051234567X",
-        "total_amount": 10368.0,
-        "transaction_date": "2026-12-15T10:36:35.552147+03:00",
-        "transaction_type": "sale",
-        "updated_at": "2026-12-15T10:36:35.562864+03:00"
-      },
-      {
-        "created_at": "2026-12-15T10:36:30.158167+03:00",
-        "currency": "KES",
-        "customer_name": "Chebet Cafe",
-        "customer_tin": "",
-        "device": {
-          "device_type": "oscu",
-          "id": "48927484-78da-4361-85ab-f3d817492bd2",
-          "serial_number": "RVP-OSCU-0001",
-          "status": "active"
-        },
-        "error_message": "",
-        "id": "4e20ba91-117a-4835-bbe4-ec710386f210",
-        "integration_mode": "OSCU",
-        "internal_data": "bb40cd639fee6828f15fd6407525c6a3359036eaee4b9916da0bac36b33adc89",
-        "invoice_no": "RVP-OSCU-0001-20261215-000002",
-        "is_copy": false,
-        "items": [
-          {
-            "id": "6a10cbbf-d51f-45fe-8e3b-b983cce7d3ed",
-            "item_code": "MILK-500",
-            "item_name": "Milk 500ml",
-            "line_total": 3369.6,
-            "quantity": 48,
-            "tax_amount": 249.6,
-            "tax_rate": 8.0,
-            "tax_type": "B",
-            "total_price": 3120.0,
-            "unit_of_measure": "PCS",
-            "unit_price": 65.0
-          },
-          {
-            "id": "b45263b1-f600-44aa-b0b8-129d2b6d0a72",
-            "item_code": "BREAD-400",
-            "item_name": "Bread 400g",
-            "line_total": 1512.0,
-            "quantity": 20,
-            "tax_amount": 112.0,
-            "tax_rate": 8.0,
-            "tax_type": "B",
-            "total_price": 1400.0,
-            "unit_of_measure": "PCS",
-            "unit_price": 70.0
-          }
-        ],
-        "original_receipt_no": "",
-        "payment_type": "CARD",
-        "qr_code_data": "P051234567X|RVP-OSCU-0001-20261215-000002|2026121545679395|4881.60|20261215103630|RVP-OSCU-0001",
-        "receipt_no": "2026121545679395",
-        "receipt_signature": "39dbdc6e26897162550a8c0874b7fc42d5a707bc41d5847488a63d0645437af0d1c19e08fa61e73aa40224b52328021b278274c388d21e3a3e6a6ae892c98ab5",
-        "receipt_type": "normal",
-        "retry_count": 0,
-        "status": "confirmed",
-        "synced_at": "2026-12-15T10:36:30.16115+03:00",
-        "tax_amount": 361.6,
-        "tin": "P051234567X",
-        "total_amount": 4881.6,
-        "transaction_date": "2026-12-15T10:36:30.158106+03:00",
-        "transaction_type": "sale",
-        "updated_at": "2026-12-15T10:36:30.161253+03:00"
-      },
-      {
-        "created_at": "2026-12-15T10:36:30.120391+03:00",
-        "currency": "KES",
-        "customer_name": "Eldoret Fresh Grocers",
-        "customer_tin": "",
-        "device": {
-          "device_type": "oscu",
-          "id": "48927484-78da-4361-85ab-f3d817492bd2",
-          "serial_number": "RVP-OSCU-0001",
-          "status": "active"
-        },
-        "error_message": "",
-        "id": "dde014f7-9081-4585-bc26-156066f7481f",
-        "integration_mode": "OSCU",
-        "internal_data": "f11aea8a1368ecec0ec8cef9ecea8e2c86115c1f13160b6aeaae7608bb69e737",
-        "invoice_no": "RVP-OSCU-0001-20261215-000001",
-        "is_copy": false,
-        "items": [
-          {
-            "id": "94efece6-9e4e-40d1-ac33-a704de625c76",
-            "item_code": "MAIZE-90",
-            "item_name": "Maize 90kg bag",
-            "line_total": 16800.0,
-            "quantity": 4,
-            "tax_amount": 0.0,
-            "tax_rate": 0.0,
-            "tax_type": "C",
-            "total_price": 16800.0,
-            "unit_of_measure": "PCS",
-            "unit_price": 4200.0
-          }
-        ],
-        "original_receipt_no": "",
-        "payment_type": "CASH",
-        "qr_code_data": "P051234567X|RVP-OSCU-0001-20261215-000001|2026121545676028|16800.00|20261215103630|RVP-OSCU-0001",
-        "receipt_no": "2026121545676028",
-        "receipt_signature": "beacdbe346ac45c1b84d42086220b0b5936917ab4faf6c7e5869ac67e37679dbc601ee87f513d763a12ea5f120b9c9b51d3e671f5ad324e553f37ffc1e315fb0",
-        "receipt_type": "normal",
-        "retry_count": 0,
-        "status": "confirmed",
-        "synced_at": "2026-12-15T10:36:30.128821+03:00",
-        "tax_amount": 0.0,
-        "tin": "P051234567X",
-        "total_amount": 16800.0,
-        "transaction_date": "2026-12-15T10:36:30.120323+03:00",
-        "transaction_type": "sale",
-        "updated_at": "2026-12-15T10:36:30.129197+03:00"
-      }
+    "error_message": "",
+    "external_ref": "",
+    "id": "a642db3e-4a11-49c4-9396-8ab0b31f93d2",
+    "integration_mode": "OSCU",
+    "internal_data": "2PVUHTVOZYHULYWVXJHMCUJ226",
+    "invoice_no": "RVP-OSCU-0001-20261215-000005",
+    "is_copy": false,
+    "is_credit_note": false,
+    "is_reverse_invoice": false,
+    "items": [
+     {
+      "id": "0bd8c57f-47c1-4c4b-b82b-d8ac4fc369b2",
+      "item_code": "SUG2",
+      "item_name": "Sugar 2kg",
+      "line_total": 1183.2,
+      "quantity": 3,
+      "tax_amount": 163.2,
+      "tax_rate": 16.0,
+      "tax_type": "B",
+      "total_price": 1020.0,
+      "unit_of_measure": "PCS",
+      "unit_price": 340.0
+     }
     ],
-    "has_more": false,
-    "limit": 20,
-    "page": 1,
-    "success": true
+    "kra_invc_no": 4,
+    "original_invoice_id": null,
+    "original_receipt_no": "",
+    "payment_type": "MOBILE",
+    "qr_code_data": "https://etims-sbx.kra.go.ke/common/link/etims/receipt/indexEtimsReceiptData?Data=P051234567X00INV6YOIUYL5QN536",
+    "receipt_label": "NS",
+    "receipt_no": "KRACU0197466443/4",
+    "receipt_signature": "INV6YOIUYL5QN536",
+    "receipt_type": "normal",
+    "refund_reason": "",
+    "retry_count": 0,
+    "scu_datetime": "2026-12-15T15:58:43+03:00",
+    "scu_id": "KRACU0197466443",
+    "scu_receipt_no": 4,
+    "scu_total_receipt_no": 4,
+    "source": "app",
+    "status": "confirmed",
+    "supplier_invoice_no": "",
+    "synced_at": "2026-12-15T15:58:43.879898+03:00",
+    "tax_amount": 163.2,
+    "tin": "P051234567X",
+    "total_amount": 1183.2,
+    "transaction_date": "2026-12-15T15:58:43.876312+03:00",
+    "transaction_type": "sale",
+    "updated_at": "2026-12-15T15:58:43.87999+03:00"
+   },
+   {
+    "created_at": "2026-12-15T15:58:43.86411+03:00",
+    "cu_invoice_no": "",
+    "currency": "KES",
+    "customer_name": "Wanjiku Farm",
+    "customer_tin": "A123456789Z",
+    "device": {
+     "device_type": "oscu",
+     "id": "f7716fff-f384-48c2-9f34-69c5c2eb0aa9",
+     "serial_number": "RVP-OSCU-0001",
+     "status": "active"
+    },
+    "error_message": "",
+    "external_ref": "",
+    "id": "9ae835a3-c95a-4599-a655-8449cbcace2b",
+    "integration_mode": "OSCU",
+    "internal_data": "",
+    "invoice_no": "RVP-OSCU-0001-20261215-000004",
+    "is_copy": false,
+    "is_credit_note": false,
+    "is_reverse_invoice": true,
+    "items": [
+     {
+      "id": "7ed90087-8ee5-4a50-bfac-c4716a362609",
+      "item_code": "MAIZE90",
+      "item_name": "Maize 90kg bag",
+      "line_total": 32000.0,
+      "quantity": 10,
+      "tax_amount": 0.0,
+      "tax_rate": 0.0,
+      "tax_type": "A",
+      "total_price": 32000.0,
+      "unit_of_measure": "PCS",
+      "unit_price": 3200.0
+     }
+    ],
+    "kra_invc_no": 1,
+    "original_invoice_id": null,
+    "original_receipt_no": "",
+    "payment_type": "MOBILE",
+    "qr_code_data": "",
+    "receipt_label": "NS",
+    "receipt_no": "",
+    "receipt_signature": "",
+    "receipt_type": "normal",
+    "refund_reason": "",
+    "retry_count": 0,
+    "scu_datetime": null,
+    "scu_id": "KRACU0197466443",
+    "scu_receipt_no": 0,
+    "scu_total_receipt_no": 0,
+    "source": "app",
+    "status": "confirmed",
+    "supplier_invoice_no": "17",
+    "supplier_name": "Wanjiku Farm",
+    "supplier_tin": "A123456789Z",
+    "synced_at": "2026-12-15T15:58:43.869138+03:00",
+    "tax_amount": 0.0,
+    "tin": "P051234567X",
+    "total_amount": 32000.0,
+    "transaction_date": "2026-12-15T15:58:43.86404+03:00",
+    "transaction_type": "purchase",
+    "updated_at": "2026-12-15T15:58:43.869422+03:00"
+   },
+   {
+    "created_at": "2026-12-15T15:58:43.851024+03:00",
+    "cu_invoice_no": "KRACU0197466443/3",
+    "currency": "KES",
+    "customer_name": "Kipchoge Hardware",
+    "customer_tin": "",
+    "device": {
+     "device_type": "oscu",
+     "id": "f7716fff-f384-48c2-9f34-69c5c2eb0aa9",
+     "serial_number": "RVP-OSCU-0001",
+     "status": "active"
+    },
+    "error_message": "",
+    "external_ref": "",
+    "id": "8eed8768-2b59-46e7-aa45-2b9ac1423fc7",
+    "integration_mode": "OSCU",
+    "internal_data": "CFQYKFP325AM2O67IO5MQRU4OK",
+    "invoice_no": "RVP-OSCU-0001-20261215-000003",
+    "is_copy": false,
+    "is_credit_note": false,
+    "is_reverse_invoice": false,
+    "items": [
+     {
+      "id": "3e53c3c9-ac02-4acc-859d-73ef70e2eafc",
+      "item_code": "CEM50",
+      "item_name": "Cement 50kg",
+      "line_total": 9860.0,
+      "quantity": 10,
+      "tax_amount": 1360.0,
+      "tax_rate": 16.0,
+      "tax_type": "B",
+      "total_price": 8500.0,
+      "unit_of_measure": "PCS",
+      "unit_price": 850.0
+     },
+     {
+      "id": "db85da05-0893-468c-b1c6-67f6e9f168fb",
+      "item_code": "NAIL1",
+      "item_name": "Nails 1kg",
+      "line_total": 1276.0,
+      "quantity": 5,
+      "tax_amount": 176.0,
+      "tax_rate": 16.0,
+      "tax_type": "B",
+      "total_price": 1100.0,
+      "unit_of_measure": "PCS",
+      "unit_price": 220.0
+     }
+    ],
+    "kra_invc_no": 3,
+    "original_invoice_id": null,
+    "original_receipt_no": "",
+    "payment_type": "MOBILE",
+    "qr_code_data": "https://etims-sbx.kra.go.ke/common/link/etims/receipt/indexEtimsReceiptData?Data=P051234567X00E7ULEVIDREKSPR4W",
+    "receipt_label": "NS",
+    "receipt_no": "KRACU0197466443/3",
+    "receipt_signature": "E7ULEVIDREKSPR4W",
+    "receipt_type": "normal",
+    "refund_reason": "",
+    "retry_count": 0,
+    "scu_datetime": "2026-12-15T15:58:43+03:00",
+    "scu_id": "KRACU0197466443",
+    "scu_receipt_no": 3,
+    "scu_total_receipt_no": 3,
+    "source": "app",
+    "status": "confirmed",
+    "supplier_invoice_no": "",
+    "synced_at": "2026-12-15T15:58:43.859189+03:00",
+    "tax_amount": 1536.0,
+    "tin": "P051234567X",
+    "total_amount": 11136.0,
+    "transaction_date": "2026-12-15T15:58:43.850946+03:00",
+    "transaction_type": "sale",
+    "updated_at": "2026-12-15T15:58:43.859362+03:00"
+   },
+   {
+    "created_at": "2026-12-15T15:58:43.840174+03:00",
+    "cu_invoice_no": "KRACU0197466443/2",
+    "currency": "KES",
+    "customer_name": "Chebet Cafe",
+    "customer_tin": "",
+    "device": {
+     "device_type": "oscu",
+     "id": "f7716fff-f384-48c2-9f34-69c5c2eb0aa9",
+     "serial_number": "RVP-OSCU-0001",
+     "status": "active"
+    },
+    "error_message": "",
+    "external_ref": "",
+    "id": "f58baa6e-55af-486a-887f-c13fd34e322f",
+    "integration_mode": "OSCU",
+    "internal_data": "R3QMLZXM3PQOQDCGYBKB2EE4RS",
+    "invoice_no": "RVP-OSCU-0001-20261215-000002",
+    "is_copy": false,
+    "is_credit_note": false,
+    "is_reverse_invoice": false,
+    "items": [
+     {
+      "id": "d13660a3-bde7-47a0-80bc-0f092f2192ac",
+      "item_code": "BRD400",
+      "item_name": "Bread 400g",
+      "line_total": 1624.0,
+      "quantity": 20,
+      "tax_amount": 224.0,
+      "tax_rate": 16.0,
+      "tax_type": "B",
+      "total_price": 1400.0,
+      "unit_of_measure": "PCS",
+      "unit_price": 70.0
+     },
+     {
+      "id": "e08c0c03-05b7-4a60-8219-b8c1d66eb2fb",
+      "item_code": "MLK500",
+      "item_name": "Milk 500ml",
+      "line_total": 3619.2,
+      "quantity": 48,
+      "tax_amount": 499.2,
+      "tax_rate": 16.0,
+      "tax_type": "B",
+      "total_price": 3120.0,
+      "unit_of_measure": "PCS",
+      "unit_price": 65.0
+     }
+    ],
+    "kra_invc_no": 2,
+    "original_invoice_id": null,
+    "original_receipt_no": "",
+    "payment_type": "CARD",
+    "qr_code_data": "https://etims-sbx.kra.go.ke/common/link/etims/receipt/indexEtimsReceiptData?Data=P051234567X00CGWKLOQVL6OPA55A",
+    "receipt_label": "NS",
+    "receipt_no": "KRACU0197466443/2",
+    "receipt_signature": "CGWKLOQVL6OPA55A",
+    "receipt_type": "normal",
+    "refund_reason": "",
+    "retry_count": 0,
+    "scu_datetime": "2026-12-15T15:58:43+03:00",
+    "scu_id": "KRACU0197466443",
+    "scu_receipt_no": 2,
+    "scu_total_receipt_no": 2,
+    "source": "app",
+    "status": "confirmed",
+    "supplier_invoice_no": "",
+    "synced_at": "2026-12-15T15:58:43.8446+03:00",
+    "tax_amount": 723.2,
+    "tin": "P051234567X",
+    "total_amount": 5243.2,
+    "transaction_date": "2026-12-15T15:58:43.840094+03:00",
+    "transaction_type": "sale",
+    "updated_at": "2026-12-15T15:58:43.844699+03:00"
+   },
+   {
+    "created_at": "2026-12-15T15:58:43.813274+03:00",
+    "cu_invoice_no": "KRACU0197466443/1",
+    "currency": "KES",
+    "customer_name": "Eldoret Fresh Grocers",
+    "customer_tin": "",
+    "device": {
+     "device_type": "oscu",
+     "id": "f7716fff-f384-48c2-9f34-69c5c2eb0aa9",
+     "serial_number": "RVP-OSCU-0001",
+     "status": "active"
+    },
+    "error_message": "",
+    "external_ref": "",
+    "id": "de1cb819-0802-44eb-94f0-8c7c4478e030",
+    "integration_mode": "OSCU",
+    "internal_data": "3IYLXVEMORYZC6QQPZNOQA3WBM",
+    "invoice_no": "RVP-OSCU-0001-20261215-000001",
+    "is_copy": false,
+    "is_credit_note": false,
+    "is_reverse_invoice": false,
+    "items": [
+     {
+      "id": "ac138a3f-2c9e-455f-abac-baf78ce2aebe",
+      "item_code": "MAIZE90",
+      "item_name": "Maize 90kg bag",
+      "line_total": 16800.0,
+      "quantity": 4,
+      "tax_amount": 0.0,
+      "tax_rate": 0.0,
+      "tax_type": "A",
+      "total_price": 16800.0,
+      "unit_of_measure": "PCS",
+      "unit_price": 4200.0
+     }
+    ],
+    "kra_invc_no": 1,
+    "original_invoice_id": null,
+    "original_receipt_no": "",
+    "payment_type": "CASH",
+    "qr_code_data": "https://etims-sbx.kra.go.ke/common/link/etims/receipt/indexEtimsReceiptData?Data=P051234567X0074DDS2U2MDQ5LUBD",
+    "receipt_label": "NS",
+    "receipt_no": "KRACU0197466443/1",
+    "receipt_signature": "74DDS2U2MDQ5LUBD",
+    "receipt_type": "normal",
+    "refund_reason": "",
+    "retry_count": 0,
+    "scu_datetime": "2026-12-15T15:58:43+03:00",
+    "scu_id": "KRACU0197466443",
+    "scu_receipt_no": 1,
+    "scu_total_receipt_no": 1,
+    "source": "app",
+    "status": "confirmed",
+    "supplier_invoice_no": "",
+    "synced_at": "2026-12-15T15:58:43.831181+03:00",
+    "tax_amount": 0.0,
+    "tin": "P051234567X",
+    "total_amount": 16800.0,
+    "transaction_date": "2026-12-15T15:58:43.813196+03:00",
+    "transaction_type": "sale",
+    "updated_at": "2026-12-15T15:58:43.831717+03:00"
+   }
+  ],
+  "has_more": false,
+  "limit": 20,
+  "page": 1,
+  "success": true
+ },
+ "/notifications/list/": {
+  "data": {
+   "notifications": [],
+   "unread_count": 0
   },
-  "/invoices/ID/": {
-    "data": {
-      "created_at": "2026-12-15T10:36:35.606207+03:00",
-      "currency": "KES",
-      "customer_name": "Walk-in customer",
-      "customer_tin": "",
-      "device": {
-        "device_type": "oscu",
-        "id": "48927484-78da-4361-85ab-f3d817492bd2",
-        "serial_number": "RVP-OSCU-0001",
-        "status": "active"
-      },
-      "error_message": "",
-      "id": "05e8b108-5cb7-41d1-a525-db2e2864fadd",
-      "integration_mode": "OSCU",
-      "internal_data": "927c3c01338de6a4d8de82a44ca962d8061f8e311e8639bc357bea1091644c33",
-      "invoice_no": "RVP-OSCU-0001-20261215-000004",
-      "is_copy": false,
-      "items": [
-        {
-          "id": "ccdb78c0-abe4-4681-ac19-1e4f9a80eda0",
-          "item_code": "SUG-2",
-          "item_name": "Sugar 2kg",
-          "line_total": 1101.6,
-          "quantity": 3,
-          "tax_amount": 81.6,
-          "tax_rate": 8.0,
-          "tax_type": "B",
-          "total_price": 1020.0,
-          "unit_of_measure": "PCS",
-          "unit_price": 340.0
-        }
-      ],
-      "original_receipt_no": "",
+  "success": true
+ },
+ "/reports/summary/": {
+  "data": {
+   "average_invoice": 8590.6,
+   "by_day": [
+    {
+     "day": "2026-12-15",
+     "invoices": 4,
+     "revenue": 34362.4,
+     "tax": 2422.4
+    }
+   ],
+   "by_payment_type": [
+    {
+     "amount": 16800.0,
+     "invoices": 1,
+     "key": "CASH"
+    },
+    {
+     "amount": 12319.2,
+     "invoices": 2,
+     "key": "MOBILE"
+    },
+    {
+     "amount": 5243.2,
+     "invoices": 1,
+     "key": "CARD"
+    }
+   ],
+   "by_status": [
+    {
+     "amount": 34362.4,
+     "invoices": 4,
+     "key": "confirmed"
+    }
+   ],
+   "by_tax_type": [
+    {
+     "amount": 0.0,
+     "invoices": 1,
+     "key": "A"
+    },
+    {
+     "amount": 2422.4,
+     "invoices": 3,
+     "key": "B"
+    }
+   ],
+   "confirmed": 4,
+   "failed": 0,
+   "from": "2026-11-16",
+   "invoices": 4,
+   "net": 31940.0,
+   "pending": 0,
+   "revenue": 34362.4,
+   "success_rate": 100,
+   "tax": 2422.4,
+   "to": "2026-12-15",
+   "top_items": [
+    {
+     "name": "Maize 90kg bag",
+     "quantity": 4,
+     "revenue": 16800.0
+    },
+    {
+     "name": "Cement 50kg",
+     "quantity": 10,
+     "revenue": 9860.0
+    },
+    {
+     "name": "Milk 500ml",
+     "quantity": 48,
+     "revenue": 3619.2
+    },
+    {
+     "name": "Bread 400g",
+     "quantity": 20,
+     "revenue": 1624.0
+    },
+    {
+     "name": "Nails 1kg",
+     "quantity": 5,
+     "revenue": 1276.0
+    },
+    {
+     "name": "Sugar 2kg",
+     "quantity": 3,
+     "revenue": 1183.2
+    }
+   ]
+  },
+  "success": true
+ },
+ "/devices/": {
+  "data": [
+   {
+    "batch_ready": false,
+    "bhf_id": "00",
+    "created_at": "2026-12-15T15:58:43.721264+03:00",
+    "device_name": "Mama Mboga Supplies Ltd - POS",
+    "device_type": "oscu",
+    "has_cmc_key": true,
+    "id": "f7716fff-f384-48c2-9f34-69c5c2eb0aa9",
+    "integration_type": "mobile_app",
+    "is_certified": true,
+    "last_sync": "2026-12-15T15:58:43.727082+03:00",
+    "mrc_no": "WIS01466443",
+    "pos_version": "1.0",
+    "real_time_ready": true,
+    "sdc_id": "KRACU0197466443",
+    "serial_number": "RVP-OSCU-0001",
+    "status": "active",
+    "tin": "P051234567X"
+   }
+  ],
+  "success": true
+ },
+ "/company/profile/": {
+  "data": {
+   "company": {
+    "business_address": "Moi Avenue, Eldoret",
+    "business_type": "Retail",
+    "company_name": "Mama Mboga Supplies Ltd",
+    "contact_email": "demo@revpay.test",
+    "contact_person": "Jane Wanjiru",
+    "contact_phone": "0712345678",
+    "id": "fde1ae19-0b83-47e7-928f-e0dfd5bdf1e1",
+    "is_sandbox": true,
+    "onboarding_date": "2026-12-15T15:58:43.714612+03:00",
+    "status": "active",
+    "tin": "P051234567X"
+   },
+   "user": {
+    "date_joined": "2026-12-15T15:58:43.714612+03:00",
+    "email": "demo@revpay.test",
+    "first_name": "Jane",
+    "full_name": "Jane Wanjiru",
+    "id": 1,
+    "is_staff": false,
+    "last_name": "Wanjiru"
+   }
+  },
+  "success": true
+ },
+ "/reports/x/": {
+  "data": {
+   "report": {
+    "kind": "X",
+    "generated_at": "2026-12-15T15:58:43.928596+03:00",
+    "period_start": null,
+    "period_end": "2026-12-15T15:58:43.928594+03:00",
+    "sales": {
+     "count": 4,
+     "amount": "34362.4"
+    },
+    "credit_notes": {
+     "count": 0,
+     "amount": "0"
+    },
+    "tax_lines": [
+     {
+      "tax_type": "A",
+      "rate": "0",
+      "sales_taxable": "16800",
+      "sales_tax": "0",
+      "credit_taxable": "0",
+      "credit_tax": "0"
+     },
+     {
+      "tax_type": "B",
+      "rate": "16",
+      "sales_taxable": "15140",
+      "sales_tax": "2422.4",
+      "credit_taxable": "0",
+      "credit_tax": "0"
+     }
+    ],
+    "opening_deposit": "0",
+    "items_sold": "90",
+    "copies": {
+     "count": 0,
+     "amount": "0"
+    },
+    "training": {
+     "count": 0,
+     "amount": "0"
+    },
+    "proforma": {
+     "count": 0,
+     "amount": "0"
+    },
+    "payments": [
+     {
+      "payment_type": "CARD",
+      "sales": "5243.2",
+      "credit_notes": "0"
+     },
+     {
+      "payment_type": "CASH",
+      "sales": "16800",
+      "credit_notes": "0"
+     },
+     {
       "payment_type": "MOBILE",
-      "qr_code_data": "P051234567X|RVP-OSCU-0001-20261215-000004|2026121545679049|1101.60|20261215103635|RVP-OSCU-0001",
-      "receipt_no": "2026121545679049",
-      "receipt_signature": "6a61d49e6b88e9f87ad92bfca2912d6da971c42b0814e9a731dbb85c92da9e94a48d59f746f01d6932f69001ec6f8acae4c46eaa1e504186cc7778ef9bef6d9a",
-      "receipt_type": "normal",
-      "retry_count": 0,
-      "status": "confirmed",
-      "synced_at": "2026-12-15T10:36:35.609816+03:00",
-      "tax_amount": 81.6,
-      "tin": "P051234567X",
-      "total_amount": 1101.6,
-      "transaction_date": "2026-12-15T10:36:35.606123+03:00",
-      "transaction_type": "sale",
-      "updated_at": "2026-12-15T10:36:35.60993+03:00"
-    },
-    "success": true
-  },
-  "/notifications/list/": {
-    "data": {
-      "notifications": [],
-      "unread_count": 0
-    },
-    "success": true
-  },
-  "/reports/summary/": {
-    "data": {
-      "average_invoice": 8287.8,
-      "by_day": [
-        {
-          "day": "2026-12-15",
-          "invoices": 4,
-          "revenue": 33151.2,
-          "tax": 1211.2
-        }
-      ],
-      "by_payment_type": [
-        {
-          "amount": 16800.0,
-          "invoices": 1,
-          "key": "CASH"
-        },
-        {
-          "amount": 11469.6,
-          "invoices": 2,
-          "key": "MOBILE"
-        },
-        {
-          "amount": 4881.6,
-          "invoices": 1,
-          "key": "CARD"
-        }
-      ],
-      "by_status": [
-        {
-          "amount": 33151.2,
-          "invoices": 4,
-          "key": "confirmed"
-        }
-      ],
-      "by_tax_type": [
-        {
-          "amount": 1211.2,
-          "invoices": 3,
-          "key": "B"
-        },
-        {
-          "amount": 0.0,
-          "invoices": 1,
-          "key": "C"
-        }
-      ],
-      "confirmed": 4,
-      "failed": 0,
-      "from": "2026-11-16",
-      "invoices": 4,
-      "net": 31940.0,
-      "pending": 0,
-      "revenue": 33151.2,
-      "success_rate": 100,
-      "tax": 1211.2,
-      "to": "2026-12-15",
-      "top_items": [
-        {
-          "name": "Maize 90kg bag",
-          "quantity": 4,
-          "revenue": 16800.0
-        },
-        {
-          "name": "Cement 50kg",
-          "quantity": 10,
-          "revenue": 9180.0
-        },
-        {
-          "name": "Milk 500ml",
-          "quantity": 48,
-          "revenue": 3369.6
-        },
-        {
-          "name": "Bread 400g",
-          "quantity": 20,
-          "revenue": 1512.0
-        },
-        {
-          "name": "Nails 1kg",
-          "quantity": 5,
-          "revenue": 1188.0
-        },
-        {
-          "name": "Sugar 2kg",
-          "quantity": 3,
-          "revenue": 1101.6
-        }
-      ]
-    },
-    "success": true
-  },
-  "/devices/": {
-    "data": [
-      {
-        "batch_ready": false,
-        "bhf_id": "000",
-        "created_at": "2026-12-15T10:36:22.399027+03:00",
-        "device_name": "Mama Mboga Supplies Ltd - POS",
-        "device_type": "oscu",
-        "has_cmc_key": true,
-        "id": "48927484-78da-4361-85ab-f3d817492bd2",
-        "integration_type": "mobile_app",
-        "is_certified": true,
-        "last_sync": "2026-12-15T10:36:22.404552+03:00",
-        "pos_version": "1.0",
-        "real_time_ready": true,
-        "serial_number": "RVP-OSCU-0001",
-        "status": "active",
-        "tin": "P051234567X"
-      }
+      "sales": "12319.2",
+      "credit_notes": "0"
+     }
     ],
-    "success": true
+    "discounts": "0",
+    "other_reductions": "0",
+    "incomplete_sales": 0,
+    "reverse_invoices": {
+     "count": 1,
+     "amount": "32000"
+    }
+   },
+   "tin": "P051234567X",
+   "tis_designation": "Revpay Connect 2.0.0",
+   "title": "X DAILY REPORT",
+   "trade_name": "Mama Mboga Supplies Ltd"
   },
-  "/company/profile/": {
-    "data": {
-      "company": {
-        "business_address": "Moi Avenue, Eldoret",
-        "business_type": "Retail",
-        "company_name": "Mama Mboga Supplies Ltd",
-        "contact_email": "demo@revpay.test",
-        "contact_person": "Jane Wanjiru",
-        "contact_phone": "0712345678",
-        "id": "dc6a7c6b-93e1-4bff-b439-b476d3bd6ccc",
-        "is_sandbox": true,
-        "onboarding_date": "2026-12-15T10:36:22.393465+03:00",
-        "status": "active",
-        "tin": "P051234567X"
-      },
-      "user": {
-        "date_joined": "2026-12-15T10:36:22.393465+03:00",
-        "email": "demo@revpay.test",
-        "first_name": "Jane",
-        "full_name": "Jane Wanjiru",
-        "id": 1,
-        "is_staff": false,
-        "last_name": "Wanjiru"
-      }
+  "success": true
+ },
+ "/reports/plu/": {
+  "data": {
+   "from": "2026-12-15T00:00:00+03:00",
+   "items": [
+    {
+     "item_code": "BRD400",
+     "item_name": "Bread 400g",
+     "unit_price": "70",
+     "tax_type": "B",
+     "tax_rate": "16",
+     "quantity_sold": "20",
+     "quantity_returned": "0",
+     "amount": "1624",
+     "remaining_stock": null
     },
-    "success": true
-  },
-  "/items/": {
-    "success": true,
-    "data": [
-      {
-        "id": "1",
-        "item_code": "BRD400",
-        "item_name": "Bread 400g",
-        "tax_type": "A",
-        "default_price": "60.00",
-        "unit_of_measure": "PCS",
-        "category": "Bakery"
-      },
-      {
-        "id": "2",
-        "item_code": "EGG30",
-        "item_name": "Eggs (tray of 30)",
-        "tax_type": "D",
-        "default_price": "420.00",
-        "unit_of_measure": "PCS",
-        "category": "Dairy"
-      },
-      {
-        "id": "3",
-        "item_code": "MAIZE2",
-        "item_name": "Maize flour 2kg",
-        "tax_type": "C",
-        "default_price": "180.00",
-        "unit_of_measure": "PCS",
-        "category": "Flour"
-      },
-      {
-        "id": "4",
-        "item_code": "MLK500",
-        "item_name": "Milk 500ml",
-        "tax_type": "A",
-        "default_price": "55.00",
-        "unit_of_measure": "PCS",
-        "category": "Dairy"
-      },
-      {
-        "id": "5",
-        "item_code": "OIL1L",
-        "item_name": "Cooking oil 1L",
-        "tax_type": "A",
-        "default_price": "320.00",
-        "unit_of_measure": "LTR",
-        "category": "Oils"
-      },
-      {
-        "id": "6",
-        "item_code": "SUG2",
-        "item_name": "Sugar 2kg",
-        "tax_type": "A",
-        "default_price": "340.00",
-        "unit_of_measure": "PCS",
-        "category": "Sugar"
-      },
-      {
-        "id": "7",
-        "item_code": "TEA250",
-        "item_name": "Tea leaves 250g",
-        "tax_type": "A",
-        "default_price": "150.00",
-        "unit_of_measure": "PCS",
-        "category": "Beverages"
-      }
-    ]
-  },
-  "/api-keys/": {
-    "success": true,
-    "data": [
-      {
-        "id": "k1",
-        "name": "Shop till",
-        "prefix": "rvp_test_7Hq",
-        "created_at": "2026-12-10T08:00:00Z",
-        "last_used_at": "2026-12-15T09:41:00Z",
-        "revoked_at": null
-      },
-      {
-        "id": "k2",
-        "name": "Website (WooCommerce)",
-        "prefix": "rvp_test_Ka2",
-        "created_at": "2026-12-12T08:00:00Z",
-        "last_used_at": null,
-        "revoked_at": null
-      }
-    ]
-  },
-  "/webhook/": {
-    "success": true,
-    "data": {
-      "configured": true,
-      "url": "https://mamamboga.co.ke/revpay/webhook",
-      "enabled": true,
-      "secret_hint": "whsec_3kPq\u2026",
-      "deliveries": [
-        {
-          "event": "invoice.confirmed",
-          "status": "delivered",
-          "created_at": "2026-12-15T09:41:05Z",
-          "last_error": ""
-        },
-        {
-          "event": "invoice.confirmed",
-          "status": "delivered",
-          "created_at": "2026-12-15T09:12:40Z",
-          "last_error": ""
-        },
-        {
-          "event": "ping",
-          "status": "delivered",
-          "created_at": "2026-12-15T08:59:00Z",
-          "last_error": ""
-        }
-      ]
+    {
+     "item_code": "CEM50",
+     "item_name": "Cement 50kg",
+     "unit_price": "850",
+     "tax_type": "B",
+     "tax_rate": "16",
+     "quantity_sold": "10",
+     "quantity_returned": "0",
+     "amount": "9860",
+     "remaining_stock": null
+    },
+    {
+     "item_code": "MAIZE90",
+     "item_name": "Maize 90kg bag",
+     "unit_price": "4200",
+     "tax_type": "A",
+     "tax_rate": "0",
+     "quantity_sold": "4",
+     "quantity_returned": "0",
+     "amount": "16800",
+     "remaining_stock": null
+    },
+    {
+     "item_code": "MLK500",
+     "item_name": "Milk 500ml",
+     "unit_price": "65",
+     "tax_type": "B",
+     "tax_rate": "16",
+     "quantity_sold": "48",
+     "quantity_returned": "0",
+     "amount": "3619.2",
+     "remaining_stock": null
+    },
+    {
+     "item_code": "NAIL1",
+     "item_name": "Nails 1kg",
+     "unit_price": "220",
+     "tax_type": "B",
+     "tax_rate": "16",
+     "quantity_sold": "5",
+     "quantity_returned": "0",
+     "amount": "1276",
+     "remaining_stock": null
+    },
+    {
+     "item_code": "SUG2",
+     "item_name": "Sugar 2kg",
+     "unit_price": "340",
+     "tax_type": "B",
+     "tax_rate": "16",
+     "quantity_sold": "3",
+     "quantity_returned": "0",
+     "amount": "1183.2",
+     "remaining_stock": null
     }
+   ],
+   "tin": "P051234567X",
+   "tis_designation": "Revpay Connect 2.0.0",
+   "title": "PLU REPORT",
+   "to": "2026-12-15T23:59:59+03:00",
+   "trade_name": "Mama Mboga Supplies Ltd"
   },
-  "POST /api-keys/": {
-    "success": true,
-    "data": {
-      "id": "7c1e0b52-3f7a-4d0e-9a51-2b8f6c0d4e91",
-      "name": "Odoo",
-      "prefix": "rvp_test_Vm8",
-      "key": "rvp_test_Vm8rT2xQk9Lw4ZbN6pHc3JfY7sDa1GuE5oKi0WnB"
+  "success": true
+ },
+ "/invoices/ID/": {
+  "data": {
+   "created_at": "2026-12-15T15:58:43.876376+03:00",
+   "cu_invoice_no": "KRACU0197466443/4",
+   "currency": "KES",
+   "customer_name": "",
+   "customer_tin": "",
+   "device": {
+    "device_type": "oscu",
+    "id": "f7716fff-f384-48c2-9f34-69c5c2eb0aa9",
+    "serial_number": "RVP-OSCU-0001",
+    "status": "active"
+   },
+   "error_message": "",
+   "external_ref": "",
+   "id": "a642db3e-4a11-49c4-9396-8ab0b31f93d2",
+   "integration_mode": "OSCU",
+   "internal_data": "2PVUHTVOZYHULYWVXJHMCUJ226",
+   "invoice_no": "RVP-OSCU-0001-20261215-000005",
+   "is_copy": false,
+   "is_credit_note": false,
+   "is_reverse_invoice": false,
+   "items": [
+    {
+     "id": "0bd8c57f-47c1-4c4b-b82b-d8ac4fc369b2",
+     "item_code": "SUG2",
+     "item_name": "Sugar 2kg",
+     "line_total": 1183.2,
+     "quantity": 3,
+     "tax_amount": 163.2,
+     "tax_rate": 16.0,
+     "tax_type": "B",
+     "total_price": 1020.0,
+     "unit_of_measure": "PCS",
+     "unit_price": 340.0
     }
+   ],
+   "kra_invc_no": 4,
+   "original_invoice_id": null,
+   "original_receipt_no": "",
+   "payment_type": "MOBILE",
+   "qr_code_data": "https://etims-sbx.kra.go.ke/common/link/etims/receipt/indexEtimsReceiptData?Data=P051234567X00INV6YOIUYL5QN536",
+   "receipt_label": "NS",
+   "receipt_no": "KRACU0197466443/4",
+   "receipt_signature": "INV6YOIUYL5QN536",
+   "receipt_type": "normal",
+   "refund_reason": "",
+   "retry_count": 0,
+   "scu_datetime": "2026-12-15T15:58:43+03:00",
+   "scu_id": "KRACU0197466443",
+   "scu_receipt_no": 4,
+   "scu_total_receipt_no": 4,
+   "source": "app",
+   "status": "confirmed",
+   "supplier_invoice_no": "",
+   "synced_at": "2026-12-15T15:58:43.879898+03:00",
+   "tax_amount": 163.2,
+   "tin": "P051234567X",
+   "total_amount": 1183.2,
+   "transaction_date": "2026-12-15T15:58:43.876312+03:00",
+   "transaction_type": "sale",
+   "updated_at": "2026-12-15T15:58:43.87999+03:00"
+  },
+  "success": true
+ },
+ "/invoices/ID/receipt/": {
+  "data": {
+   "copy_notice": "",
+   "customer": {
+    "name": "Walk-in Customer",
+    "tin": "N/A"
+   },
+   "footer": {
+    "company_name": "©2026 Revpay Connect Ltd. All rights reserved",
+    "compliance_text": "This is a computer generated invoice. No signature is necessary.",
+    "support_email": "support@revpay.co.ke",
+    "support_phone": "+254 700 000 000",
+    "website": "revpay.co.ke"
+   },
+   "invoice_information": {
+    "invoice_no": "RVP-OSCU-0001-20261215-000005",
+    "issue_date": "Tue, 15 Dec 2026, 15:58:43",
+    "receipt_no": "KRACU0197466443/4",
+    "transaction_date": "Tue, 15 Dec 2026, 15:58:43"
+   },
+   "is_copy": false,
+   "items": [
+    {
+     "description": "Sugar 2kg",
+     "item_code": "SUG2",
+     "quantity": 3,
+     "tax_amount": 163.2,
+     "tax_label": "B",
+     "tax_rate": 16,
+     "tax_type": "B",
+     "total_amount": 1183.2,
+     "unit_of_measure": "PCS",
+     "unit_price": 340
+    }
+   ],
+   "items_count": 1,
+   "label": "NS",
+   "notice": "",
+   "payment": {
+    "amount": 1183.2,
+    "method": "Mobile Money"
+   },
+   "qr_code_image": "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEAAQMAAABmvDolAAAABlBMVEX///8AAABVwtN+AAAClklEQVR42uyYQY68LBDFf8YFS47ATdqLmVbjxfAmHIElC+L7UjDJTCbff92YTO3a/pnwpHhVBX/xFw8MJ0lXfgGblOZUsAf2ND8ISOAuXdohnJqTi4pMGeaRAMlFJinPaUs1mKwy5U3nYMClG1gh1MDCNCRg33bLsIaK/iFzcAAaMNk/qkGRRdevjPo08HX0/JHXcFrCxPJy/3M2PwkAdA15006FRSr8ig8DLinqBn/oTGsAJ932RkuQYQAXy6SbLc9SUnKxedrtd54D0JXZTpyJoAS6AXwdB3AJ6CoIZ5olFZxp2PIwADgp+ku7VwI1Zy4vJp0DAUEqeFv2rDNJ/Z085flBgFP/rSOvrE1mWcpkqscBoMDLX/kNEOzoMRXj57EARVuy38OpSll4ucibbRzArJjFnFd7UCKUxd3u9od2hgEILC566e4qglOhtTTrgwAnF8FLO5tqmOViy6BDdRwAJNsNqT2xTqwsZfnZ5AwABChTXjJeadOcgKks+TvtBwBc6gu2bxv2MEtRt7PyUXkWwKSbt//aCxXcpSMzDgBtyMXv/kw9e3S1w7eOAzSX6wlzphVwKpP6EDwOIBbd3ry39mnR/rR35pEAQzJYUZMIWHPw7Q7PAMBkdu8N6qW5IWMBhea8t6+hUoGCi/4YCbBBzCkv+e1bWWuinPRd9QYAQLHZwZs5zWkWtOuETfuTgIANZpcOWbT+oRXmn6X54wBgLqe77cScFJvLbSMB/TZJylsmWNurdnuQ36yMA/TLZEtjpZUKix09BgMkF31k0g6h9vHB7EL5YUCXubNC+CrN75+d2CDAjc1qSjVAAfzx42ZvAAC+BrHaBjEouN9Z/WmgXyYveZLSLIJVXinzKOAv/mKo+G8AGUQFwrY3HyAAAAAASUVORK5CYII=",
+   "scu_information": {
+    "cu_invoice_no": "KRACU0197466443/4",
+    "date": "15/12/2026",
+    "device_serial": "RVP-OSCU-0001",
+    "device_type": "Online Sales Control Unit (OSCU)",
+    "internal_data": "2PVU-HTVO-ZYHU-LYWV-XJHM-CUJ2-26",
+    "qr_code": "https://etims-sbx.kra.go.ke/common/link/etims/receipt/indexEtimsReceiptData?Data=P051234567X00INV6YOIUYL5QN536",
+    "receipt_counter": "4/4 NS",
+    "receipt_signature": "INV6-YOIU-YL5Q-N536",
+    "scu_id": "KRACU0197466443",
+    "signed": true,
+    "status": "Recorded with KRA",
+    "time": "15:58:43"
+   },
+   "store_information": {
+    "address": "Moi Avenue, Eldoret",
+    "email": "demo@revpay.test",
+    "name": "Mama Mboga Supplies Ltd",
+    "phone": "0712345678",
+    "tin": "P051234567X"
+   },
+   "tax_information": {
+    "tax_a": 0,
+    "tax_b": 163.2,
+    "tax_c": 0,
+    "tax_d": 0,
+    "tax_e": 0,
+    "taxable_amount": 1020,
+    "total_amount": 1183.2,
+    "total_tax": 163.2
+   },
+   "tax_table": [
+    {
+     "label": "16%",
+     "rate": 16,
+     "tax": 163.2,
+     "taxable": 1020,
+     "type": "B"
+    },
+    {
+     "label": "8%",
+     "rate": 8,
+     "tax": 0,
+     "taxable": 0,
+     "type": "E"
+    }
+   ],
+   "tis_information": {
+    "date": "15/12/2026",
+    "receipt_number": "RVP-OSCU-0001-20261215-000005",
+    "time": "15:58:43"
+   },
+   "title": "TAX INVOICE",
+   "transaction": {
+    "currency": "KES",
+    "date": "Tue, 15 Dec 2026, 15:58:43",
+    "invoice_no": "RVP-OSCU-0001-20261215-000005",
+    "payment_type": "Mobile Money",
+    "receipt_no": "KRACU0197466443/4",
+    "status": "confirmed",
+    "transaction_type": "sale"
+   }
+  },
+  "success": true
+ },
+ "/reports/z/": {
+  "data": [
+   {
+    "report": {
+     "id": "00619496-ae1a-4655-bda3-6336fafed802",
+     "kind": "Z",
+     "number": 1,
+     "generated_at": "2026-12-15T15:58:43.954109+03:00",
+     "period_start": null,
+     "period_end": "2026-12-15T15:58:43.954106+03:00",
+     "sales": {
+      "count": 4,
+      "amount": "34362.4"
+     },
+     "credit_notes": {
+      "count": 0,
+      "amount": "0"
+     },
+     "tax_lines": [
+      {
+       "tax_type": "A",
+       "rate": "0",
+       "sales_taxable": "16800",
+       "sales_tax": "0",
+       "credit_taxable": "0",
+       "credit_tax": "0"
+      },
+      {
+       "tax_type": "B",
+       "rate": "16",
+       "sales_taxable": "15140",
+       "sales_tax": "2422.4",
+       "credit_taxable": "0",
+       "credit_tax": "0"
+      }
+     ],
+     "opening_deposit": "0",
+     "items_sold": "90",
+     "copies": {
+      "count": 0,
+      "amount": "0"
+     },
+     "training": {
+      "count": 0,
+      "amount": "0"
+     },
+     "proforma": {
+      "count": 0,
+      "amount": "0"
+     },
+     "payments": [
+      {
+       "payment_type": "CARD",
+       "sales": "5243.2",
+       "credit_notes": "0"
+      },
+      {
+       "payment_type": "CASH",
+       "sales": "16800",
+       "credit_notes": "0"
+      },
+      {
+       "payment_type": "MOBILE",
+       "sales": "12319.2",
+       "credit_notes": "0"
+      }
+     ],
+     "discounts": "0",
+     "other_reductions": "0",
+     "incomplete_sales": 0,
+     "reverse_invoices": {
+      "count": 1,
+      "amount": "32000"
+     }
+    },
+    "tin": "P051234567X",
+    "tis_designation": "Revpay Connect 2.0.0",
+    "title": "Z DAILY REPORT",
+    "trade_name": "Mama Mboga Supplies Ltd"
+   }
+  ],
+  "success": true
+ },
+ "/reports/z/ID/": {
+  "data": {
+   "report": {
+    "id": "00619496-ae1a-4655-bda3-6336fafed802",
+    "kind": "Z",
+    "number": 1,
+    "generated_at": "2026-12-15T15:58:43.954109+03:00",
+    "period_start": null,
+    "period_end": "2026-12-15T15:58:43.954106+03:00",
+    "sales": {
+     "count": 4,
+     "amount": "34362.4"
+    },
+    "credit_notes": {
+     "count": 0,
+     "amount": "0"
+    },
+    "tax_lines": [
+     {
+      "tax_type": "A",
+      "rate": "0",
+      "sales_taxable": "16800",
+      "sales_tax": "0",
+      "credit_taxable": "0",
+      "credit_tax": "0"
+     },
+     {
+      "tax_type": "B",
+      "rate": "16",
+      "sales_taxable": "15140",
+      "sales_tax": "2422.4",
+      "credit_taxable": "0",
+      "credit_tax": "0"
+     }
+    ],
+    "opening_deposit": "0",
+    "items_sold": "90",
+    "copies": {
+     "count": 0,
+     "amount": "0"
+    },
+    "training": {
+     "count": 0,
+     "amount": "0"
+    },
+    "proforma": {
+     "count": 0,
+     "amount": "0"
+    },
+    "payments": [
+     {
+      "payment_type": "CARD",
+      "sales": "5243.2",
+      "credit_notes": "0"
+     },
+     {
+      "payment_type": "CASH",
+      "sales": "16800",
+      "credit_notes": "0"
+     },
+     {
+      "payment_type": "MOBILE",
+      "sales": "12319.2",
+      "credit_notes": "0"
+     }
+    ],
+    "discounts": "0",
+    "other_reductions": "0",
+    "incomplete_sales": 0,
+    "reverse_invoices": {
+     "count": 1,
+     "amount": "32000"
+    }
+   },
+   "tin": "P051234567X",
+   "tis_designation": "Revpay Connect 2.0.0",
+   "title": "Z DAILY REPORT",
+   "trade_name": "Mama Mboga Supplies Ltd"
+  },
+  "success": true
+ },
+ "/items/": {
+  "success": true,
+  "data": [
+   {
+    "id": "1",
+    "item_code": "BRD400",
+    "item_name": "Bread 400g",
+    "tax_type": "B",
+    "default_price": "60.00",
+    "unit_of_measure": "PCS",
+    "category": "Bakery"
+   },
+   {
+    "id": "2",
+    "item_code": "EGG30",
+    "item_name": "Eggs (tray of 30)",
+    "tax_type": "A",
+    "default_price": "420.00",
+    "unit_of_measure": "PCS",
+    "category": "Dairy"
+   },
+   {
+    "id": "3",
+    "item_code": "MAIZE2",
+    "item_name": "Maize flour 2kg",
+    "tax_type": "C",
+    "default_price": "180.00",
+    "unit_of_measure": "PCS",
+    "category": "Flour"
+   },
+   {
+    "id": "4",
+    "item_code": "MLK500",
+    "item_name": "Milk 500ml",
+    "tax_type": "B",
+    "default_price": "55.00",
+    "unit_of_measure": "PCS",
+    "category": "Dairy"
+   },
+   {
+    "id": "5",
+    "item_code": "OIL1L",
+    "item_name": "Cooking oil 1L",
+    "tax_type": "B",
+    "default_price": "320.00",
+    "unit_of_measure": "LTR",
+    "category": "Oils"
+   },
+   {
+    "id": "6",
+    "item_code": "SUG2",
+    "item_name": "Sugar 2kg",
+    "tax_type": "B",
+    "default_price": "340.00",
+    "unit_of_measure": "PCS",
+    "category": "Sugar"
+   },
+   {
+    "id": "7",
+    "item_code": "TEA250",
+    "item_name": "Tea leaves 250g",
+    "tax_type": "B",
+    "default_price": "150.00",
+    "unit_of_measure": "PCS",
+    "category": "Beverages"
+   }
+  ]
+ },
+ "/api-keys/": {
+  "success": true,
+  "data": [
+   {
+    "id": "k1",
+    "name": "Shop till",
+    "prefix": "rvp_test_7Hq",
+    "created_at": "2026-12-10T08:00:00Z",
+    "last_used_at": "2026-12-15T09:41:00Z",
+    "revoked_at": null
+   },
+   {
+    "id": "k2",
+    "name": "Website (WooCommerce)",
+    "prefix": "rvp_test_Ka2",
+    "created_at": "2026-12-12T08:00:00Z",
+    "last_used_at": null,
+    "revoked_at": null
+   }
+  ]
+ },
+ "/webhook/": {
+  "success": true,
+  "data": {
+   "configured": true,
+   "url": "https://mamamboga.co.ke/revpay/webhook",
+   "enabled": true,
+   "secret_hint": "whsec_3kPq…",
+   "deliveries": [
+    {
+     "event": "invoice.confirmed",
+     "status": "delivered",
+     "created_at": "2026-12-15T09:41:05Z",
+     "last_error": ""
+    },
+    {
+     "event": "invoice.confirmed",
+     "status": "delivered",
+     "created_at": "2026-12-15T09:12:40Z",
+     "last_error": ""
+    },
+    {
+     "event": "ping",
+     "status": "delivered",
+     "created_at": "2026-12-15T08:59:00Z",
+     "last_error": ""
+    }
+   ]
   }
+ },
+ "POST /api-keys/": {
+  "success": true,
+  "data": {
+   "id": "7c1e0b52-3f7a-4d0e-9a51-2b8f6c0d4e91",
+   "name": "Odoo",
+   "prefix": "rvp_test_Vm8",
+   "key": "rvp_test_Vm8rT2xQk9Lw4ZbN6pHc3JfY7sDa1GuE5oKi0WnB"
+  }
+ }
 }

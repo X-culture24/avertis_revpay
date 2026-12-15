@@ -6,7 +6,7 @@ const String defaultApiUrl = String.fromEnvironment('API_URL', defaultValue: 'ht
 const String appName = 'Revpay Connect';
 
 /// Shown in More. Kept equal to the pubspec version by test/version_test.dart.
-const String appVersion = '2.5.1';
+const String appVersion = '2.6.0';
 
 const String supportEmail = 'support@revpay.co.ke';
 const String supportPhone = '+254 700 000 000';

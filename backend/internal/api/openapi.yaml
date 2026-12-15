@@ -39,20 +39,23 @@ components:
         item_name: {type: string, maxLength: 200}
         quantity: {type: string, example: "12", description: "Up to 3 decimals"}
         unit_price: {type: string, example: "55.00", description: "Before VAT"}
-        tax_type: {type: string, enum: [A, B, C, D, E], default: A, description: "A 16% VAT, B 8%, C zero rated, D exempt, E special"}
+        tax_type: {type: string, enum: [A, B, C, D, E], default: B, description: "KRA tax types: A exempt, B 16% VAT, C 0% (zero rated), D non-VAT, E 8% VAT"}
         unit_of_measure: {type: string, default: PCS}
     NewInvoice:
       type: object
       required: [external_ref, items]
       properties:
         external_ref: {type: string, maxLength: 100, description: "Your reference; unique per business"}
-        customer_name: {type: string}
-        customer_tin: {type: string, description: "Customer KRA PIN, 11 characters"}
-        payment_type: {type: string, enum: [CASH, CARD, MOBILE, BANK, CREDIT], default: CASH}
-        transaction_type: {type: string, enum: [sale, refund], default: sale, description: "refund = credit note"}
+        customer_name: {type: string, description: "Reverse invoices: the seller's name (required)"}
+        customer_tin: {type: string, description: "Customer KRA PIN, 11 characters; reverse invoices: the seller's PIN"}
+        supplier_name: {type: string, description: "Reverse invoices: alias of customer_name"}
+        supplier_tin: {type: string, description: "Reverse invoices: alias of customer_tin"}
+        supplier_invoice_no: {type: string, description: "Reverse invoices: the seller's own invoice number, if any"}
+        payment_type: {type: string, enum: [CASH, CREDIT, CASH_CREDIT, BANK, CARD, MOBILE, OTHER], default: CASH, description: "KRA payment codes 01-07"}
+        transaction_type: {type: string, enum: [sale, refund, purchase], default: sale, description: "refund = credit note (receipt type R); purchase = reverse invoice, a purchase from a seller who cannot issue an eTIMS invoice, sent to KRA as a purchase (receipt type P)"}
         original_external_ref: {type: string, description: "Credit notes: the sale's external_ref"}
         original_invoice_id: {type: string, format: uuid, description: "Credit notes: or the sale's Revpay id"}
-        refund_reason: {type: string, description: "Credit notes: KRA reason code 01–13 (06 = refund)"}
+        refund_reason: {type: string, enum: ["01", "02", "03", "04", "05", "06"], description: "Credit notes: KRA reason 01 missing quantity, 02 missing data, 03 damaged, 04 wasted, 05 raw material shortage, 06 refund"}
         transaction_date: {type: string, format: date-time}
         total_amount: {type: string, description: "Optional check: must equal items plus VAT"}
         items: {type: array, items: {$ref: '#/components/schemas/Item'}, maxItems: 500}
@@ -62,14 +65,23 @@ components:
         id: {type: string, format: uuid}
         external_ref: {type: string}
         invoice_no: {type: string}
-        receipt_no: {type: string, description: "KRA receipt number once confirmed"}
+        receipt_no: {type: string, description: "CU invoice number once KRA signed it: SCU ID / receipt number, e.g. KRACU0100000001/152"}
+        cu_invoice_no: {type: string}
+        kra_invc_no: {type: integer, description: "invcNo sent to KRA"}
+        scu_id: {type: string}
+        scu_receipt_no: {type: integer, description: "curRcptNo"}
+        scu_total_receipt_no: {type: integer, description: "totRcptNo"}
+        scu_datetime: {type: string, format: date-time, nullable: true}
+        receipt_label: {type: string, description: "NS normal sale, NC normal credit note, CS/CC copies, TS/TC training, PS proforma"}
+        transaction_type: {type: string, enum: [sale, refund, purchase]}
+        is_reverse_invoice: {type: boolean}
         status: {type: string, enum: [pending, sent, confirmed, retry, failed]}
         total_amount: {type: string}
         tax_amount: {type: string}
         currency: {type: string}
         receipt_signature: {type: string}
         internal_data: {type: string}
-        qr_code_data: {type: string, description: "Print as the receipt QR code"}
+        qr_code_data: {type: string, description: "KRA's verification link; print it as the receipt QR code"}
         error_message: {type: string}
         is_credit_note: {type: boolean}
         original_invoice_id: {type: string, format: uuid, nullable: true}

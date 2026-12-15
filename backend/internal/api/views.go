@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/X-culture24/avertis_revpay/backend/internal/model"
+	"github.com/X-culture24/avertis_revpay/backend/internal/receipt"
 	"github.com/X-culture24/avertis_revpay/backend/internal/store"
 )
 
@@ -36,7 +37,7 @@ func deviceView(d model.Device) map[string]any {
 	return map[string]any{"id": d.ID, "serial_number": d.SerialNumber, "device_name": d.DeviceName,
 		"device_type": d.DeviceType, "integration_type": d.IntegrationType, "status": d.Status, "is_certified": d.IsCertified,
 		"last_sync": d.LastSync, "created_at": d.CreatedAt, "tin": d.TIN, "bhf_id": d.BhfID, "pos_version": d.POSVersion,
-		"has_cmc_key":     d.HasCMCKey(),
+		"has_cmc_key": d.HasCMCKey(), "sdc_id": d.SdcID, "mrc_no": d.MrcNo,
 		"real_time_ready": d.DeviceType == "oscu" && d.Status == "active" && d.HasCMCKey(),
 		"batch_ready":     d.DeviceType == "vscu" && d.Status == "active"}
 }
@@ -62,7 +63,14 @@ func invoiceView(v model.Invoice) map[string]any {
 		"status": v.Status, "error_message": v.ErrorMessage, "retry_count": v.RetryCount, "qr_code_data": v.QRCodeData,
 		"internal_data": v.InternalData, "receipt_signature": v.ReceiptSignature, "transaction_date": v.TransactionDate,
 		"synced_at": v.SyncedAt, "created_at": v.CreatedAt, "updated_at": v.UpdatedAt, "items": items,
-		"integration_mode": "OSCU", "external_ref": v.ExternalRef, "source": v.Source}
+		"integration_mode": "OSCU", "external_ref": v.ExternalRef, "source": v.Source,
+		"is_reverse_invoice": v.TransactionType == "purchase", "supplier_invoice_no": v.SupplierInvoiceNo,
+		"kra_invc_no": v.KRAInvcNo, "cu_invoice_no": receipt.CUInvoiceNo(v), "scu_id": v.SCUID,
+		"scu_receipt_no": v.SCUReceiptNo, "scu_total_receipt_no": v.SCUTotalReceiptNo, "scu_datetime": v.SCUDateTime,
+		"receipt_label": receipt.Label(v)}
+	if v.TransactionType == "purchase" {
+		out["supplier_name"], out["supplier_tin"] = v.CustomerName, v.CustomerTIN
+	}
 	if v.Device != nil {
 		out["device"] = map[string]any{"id": v.Device.ID, "serial_number": v.Device.SerialNumber,
 			"device_type": v.Device.DeviceType, "status": v.Device.Status}
@@ -77,7 +85,10 @@ func invoiceView(v model.Invoice) map[string]any {
 func statusMessage(v model.Invoice) string {
 	switch v.Status {
 	case "confirmed":
-		return "Invoice approved by KRA. Receipt number: " + v.ReceiptNo
+		if v.TransactionType == "purchase" {
+			return "Reverse invoice recorded with KRA."
+		}
+		return "Invoice approved by KRA. CU invoice number: " + v.ReceiptNo
 	case "failed":
 		return "Invoice rejected by KRA: " + v.ErrorMessage
 	case "retry":

@@ -40,7 +40,9 @@ type Device struct {
 	LastSync          *time.Time `json:"last_sync"`
 	CertificationDate *time.Time `json:"certification_date"`
 	CreatedAt         time.Time  `json:"created_at"`
-	CMCKey            string     `json:"-"` // decrypted; never sent to clients
+	CMCKey            string     `json:"-"`      // decrypted; never sent to clients
+	SdcID             string     `json:"sdc_id"` // SCU ID from KRA, e.g. KRACU0100000001
+	MrcNo             string     `json:"mrc_no"`
 }
 
 func (d Device) HasCMCKey() bool { return d.CMCKey != "" }
@@ -74,18 +76,29 @@ type Invoice struct {
 	OriginalInvoiceID *uuid.UUID      `json:"original_invoice_id"` // credit notes: the sale they reverse
 	RefundReason      string          `json:"refund_reason"`       // credit notes: KRA refund reason code
 	ExternalRef       string          `json:"external_ref"`        // the caller's own reference; unique per business
-	Source            string          `json:"source"`              // app | api | import
-	InternalData      string          `json:"internal_data"`
-	ReceiptSignature  string          `json:"receipt_signature"`
-	SyncedAt          *time.Time      `json:"synced_at"`
-	ErrorMessage      string          `json:"error_message"`
-	Status            string          `json:"status"`
-	TransactionDate   time.Time       `json:"transaction_date"`
-	RetryCount        int             `json:"retry_count"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
-	Items             []InvoiceItem   `json:"items"`
-	Device            *Device         `json:"device,omitempty"`
+	// KRA numbering: KRAInvcNo is invcNo (sales and credit notes share one
+	// series per device, purchases another); the SCU fields are KRA's answer.
+	KRAInvcNo         int64      `json:"kra_invc_no"`
+	OriginalKRAInvcNo int64      `json:"original_kra_invc_no"` // credit notes: the sale's invcNo (orgInvcNo)
+	SCUReceiptNo      int64      `json:"scu_receipt_no"`
+	SCUTotalReceiptNo int64      `json:"scu_total_receipt_no"`
+	SCUDateTime       *time.Time `json:"scu_datetime"`
+	SCUID             string     `json:"scu_id"`
+	// Reverse invoices (TransactionType "purchase"): the customer fields hold
+	// the seller, and this is the seller's own invoice number, if any.
+	SupplierInvoiceNo string        `json:"supplier_invoice_no"`
+	Source            string        `json:"source"` // app | api | import
+	InternalData      string        `json:"internal_data"`
+	ReceiptSignature  string        `json:"receipt_signature"`
+	SyncedAt          *time.Time    `json:"synced_at"`
+	ErrorMessage      string        `json:"error_message"`
+	Status            string        `json:"status"`
+	TransactionDate   time.Time     `json:"transaction_date"`
+	RetryCount        int           `json:"retry_count"`
+	CreatedAt         time.Time     `json:"created_at"`
+	UpdatedAt         time.Time     `json:"updated_at"`
+	Items             []InvoiceItem `json:"items"`
+	Device            *Device       `json:"device,omitempty"`
 }
 
 type InvoiceItem struct {
@@ -101,15 +114,27 @@ type InvoiceItem struct {
 	UnitOfMeasure string          `json:"unit_of_measure"`
 }
 
-// Tax types and their rates (ItemMaster.TAX_TYPE_CHOICES).
+// Tax types and their rates, as KRA's code class 04 (OSCU spec 4.1).
 var TaxRates = map[string]decimal.Decimal{
-	"A": decimal.NewFromInt(16), // VAT standard
-	"B": decimal.NewFromInt(8),  // VAT reduced
-	"C": decimal.Zero,           // zero rated
-	"D": decimal.Zero,           // exempt
-	"E": decimal.Zero,           // special
+	"A": decimal.Zero,           // exempt
+	"B": decimal.NewFromInt(16), // VAT 16%
+	"C": decimal.Zero,           // zero rated (0%)
+	"D": decimal.Zero,           // non-VAT
+	"E": decimal.NewFromInt(8),  // VAT 8%
 }
 
+// TaxTypeLabels name the tax types as KRA prints them.
+var TaxTypeLabels = map[string]string{"A": "Exempt", "B": "16%", "C": "0%", "D": "Non-VAT", "E": "8%"}
+
+// DefaultTaxType is standard-rated VAT.
+const DefaultTaxType = "B"
+
 var PaymentTypeLabels = map[string]string{
-	"CASH": "Cash", "CARD": "Credit/Debit Card", "MOBILE": "Mobile Money", "BANK": "Bank Transfer", "CREDIT": "Credit Sale",
+	"CASH": "Cash", "CARD": "Credit/Debit Card", "MOBILE": "Mobile Money", "BANK": "Bank", "CREDIT": "Credit",
+	"CASH_CREDIT": "Cash/Credit", "OTHER": "Other",
+}
+
+// PaymentCodes are KRA's payment method codes (code class 07, OSCU spec 4.11).
+var PaymentCodes = map[string]string{
+	"CASH": "01", "CREDIT": "02", "CASH_CREDIT": "03", "BANK": "04", "CARD": "05", "MOBILE": "06", "OTHER": "07",
 }

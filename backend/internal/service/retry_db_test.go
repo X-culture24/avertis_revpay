@@ -11,6 +11,7 @@ import (
 	"github.com/X-culture24/avertis_revpay/backend/internal/db"
 	"github.com/X-culture24/avertis_revpay/backend/internal/kra"
 	"github.com/X-culture24/avertis_revpay/backend/internal/model"
+	"github.com/X-culture24/avertis_revpay/backend/internal/receipt"
 	"github.com/X-culture24/avertis_revpay/backend/internal/secret"
 	"github.com/X-culture24/avertis_revpay/backend/internal/store"
 	"github.com/google/uuid"
@@ -21,19 +22,26 @@ import (
 type fakeKRA struct {
 	down  bool
 	sends int
+	last  model.Invoice
 }
 
 func (f *fakeKRA) Mock() bool { return true }
-func (f *fakeKRA) InitDevice(_ context.Context, _ uuid.UUID, tin, _, serial, _ string) (kra.InitResult, error) {
-	return kra.InitResult{CMCKey: "CMC-" + serial}, nil
+func (f *fakeKRA) InitDevice(_ context.Context, _ uuid.UUID, tin, _, serial string) (kra.InitResult, error) {
+	return kra.InitResult{CMCKey: "CMC-" + serial, SdcID: "KRACU0100000001"}, nil
 }
 func (f *fakeKRA) VerifyDevice(context.Context, model.Device) bool { return !f.down }
-func (f *fakeKRA) SendSale(_ context.Context, inv model.Invoice, _ model.Device, _ bool) kra.SaleResult {
+func (f *fakeKRA) Send(_ context.Context, inv model.Invoice, _ model.Device, _ bool) kra.SaleResult {
 	f.sends++
+	f.last = inv
 	if f.down {
-		return kra.SaleResult{ErrorMessage: "KRA API connection error", Retryable: true}
+		return kra.SaleResult{ErrorMessage: "Could not reach KRA", Retryable: true}
 	}
-	return kra.SaleResult{OK: true, ReceiptNo: "R-" + inv.InvoiceNo, InternalData: "I", Signature: "S"}
+	if inv.TransactionType == "purchase" {
+		return kra.SaleResult{OK: true} // KRA answers purchases without receipt data
+	}
+	now := time.Now()
+	return kra.SaleResult{OK: true, CurRcptNo: inv.KRAInvcNo, TotRcptNo: inv.KRAInvcNo, InternalData: "EAHSAV6ECUUXSY6PCCJYAUP6MI",
+		Signature: "QUII27MATATSHFRB", SDCDateTime: &now}
 }
 
 // TestRetryFlow needs a scratch database: TEST_DATABASE_URL=postgres://… go test ./...
@@ -118,8 +126,9 @@ func TestRetryFlow(t *testing.T) {
 		}
 	}
 	got, _ = st.Invoice(ctx, pool, c.ID, inv.ID)
-	if got.Status != "confirmed" || got.ReceiptNo == "" || got.QRCodeData == "" {
-		t.Fatalf("after resync: %s %q", got.Status, got.ReceiptNo)
+	if got.Status != "confirmed" || got.ReceiptNo != "KRACU0100000001/1" || got.KRAInvcNo != 1 ||
+		got.QRCodeData != receipt.QRBase+c.TIN+"00QUII27MATATSHFRB" {
+		t.Fatalf("after resync: %s %q invcNo %d QR %q", got.Status, got.ReceiptNo, got.KRAInvcNo, got.QRCodeData)
 	}
 	var n int
 	pool.QueryRow(ctx, `SELECT count(*) FROM notification_logs WHERE company_id=$1`, c.ID).Scan(&n)
@@ -129,7 +138,26 @@ func TestRetryFlow(t *testing.T) {
 
 	// Invoice numbers run on per device per day.
 	inv2, err := svc.CreateInvoice(ctx, c, NewInvoice{Items: []NewItem{{ItemName: "y", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.NewFromInt(5)}}})
-	if err != nil || inv2.InvoiceNo[len(inv2.InvoiceNo)-6:] != "000002" {
-		t.Fatalf("second invoice %q, %v", inv2.InvoiceNo, err)
+	if err != nil || inv2.InvoiceNo[len(inv2.InvoiceNo)-6:] != "000002" || inv2.KRAInvcNo != 2 {
+		t.Fatalf("second invoice %q (invcNo %d), %v", inv2.InvoiceNo, inv2.KRAInvcNo, err)
+	}
+
+	// A reverse invoice: a purchase from a farmer, numbered in its own series.
+	if _, err := svc.CreateInvoice(ctx, c, NewInvoice{TransactionType: "purchase",
+		Items: []NewItem{{ItemName: "Maize", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.NewFromInt(5)}}}); err == nil {
+		t.Fatal("reverse invoice without a seller accepted")
+	}
+	rev, err := svc.CreateInvoice(ctx, c, NewInvoice{TransactionType: "purchase", CustomerName: "Wanjiku Farm", SupplierInvoiceNo: "17",
+		PaymentType: "MOBILE", Items: []NewItem{{ItemName: "Maize 90kg bag", Quantity: decimal.NewFromInt(10), UnitPrice: decimal.NewFromInt(3200), TaxType: "A"}}})
+	if err != nil || rev.Status != "confirmed" || rev.KRAInvcNo != 1 || rev.ReceiptNo != "" || fake.last.TransactionType != "purchase" {
+		t.Fatalf("reverse invoice %+v, %v", rev, err)
+	}
+	p := kra.PurchasePayload(rev, dev)
+	if p["rcptTyCd"] != "P" || p["spplrNm"] != "Wanjiku Farm" || p["spplrInvcNo"] != int64(17) || p["pmtTyCd"] != "06" || p["invcNo"] != int64(1) {
+		t.Fatalf("purchase payload %v", p)
+	}
+	st2, err := st.Stats(ctx, c.ID, time.Now().AddDate(0, -1, 0), time.Now().AddDate(0, 0, -1))
+	if err != nil || !st2.TotalRevenue.Equal(decimal.RequireFromString("121.80")) {
+		t.Fatalf("revenue %s (want 121.80: the two sales only, not the purchase), %v", st2.TotalRevenue, err)
 	}
 }

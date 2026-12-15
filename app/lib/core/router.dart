@@ -12,6 +12,7 @@ import '../features/invoices/invoices_screen.dart';
 import '../features/invoices/receipt_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/onboarding/splash_screen.dart';
+import '../features/reports/daily_reports_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/settings/devices_screen.dart';
 import '../features/settings/help_screen.dart';
@@ -68,6 +69,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/invoices/new', builder: (_, _) => const CreateInvoiceScreen()),
+      GoRoute(path: '/reports/daily', builder: (_, _) => const DailyReportsScreen()),
+      GoRoute(path: '/reports/daily/z/:id', builder: (_, s) => ZReportScreen(id: s.pathParameters['id']!)),
+      GoRoute(path: '/invoices/reverse', builder: (_, _) => const CreateInvoiceScreen(reverse: true)),
       GoRoute(path: '/invoices/:id', builder: (_, s) => InvoiceScreen(id: s.pathParameters['id']!)),
       GoRoute(path: '/invoices/:id/credit', builder: (_, s) => CreditNoteScreen(saleId: s.pathParameters['id']!)),
       GoRoute(path: '/invoices/:id/receipt', builder: (_, s) => ReceiptScreen(id: s.pathParameters['id']!)),

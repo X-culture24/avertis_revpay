@@ -28,11 +28,52 @@ KRA eTIMS invoicing: a Go API (`backend/`) and a Flutter mobile app (`app/`), se
 |---|---|---|---|
 | <img src="docs/screenshots/19-import.png" width="200"> | <img src="docs/screenshots/22-import-done.png" width="200"> | <img src="docs/screenshots/20-developer-api.png" width="200"> | <img src="docs/screenshots/23-api-key.png" width="200"> |
 
+| Receipt | Reverse invoice | Daily X report |
+|---|---|---|
+| <img src="docs/screenshots/24-receipt.png" width="200"> | <img src="docs/screenshots/25-reverse-invoice.png" width="200"> | <img src="docs/screenshots/26-x-report.png" width="200"> |
+
 **Logo and splash.** The app logo is the green "rp" mark with the RevPay wordmark (`app/assets/brand/`, from logo option 3), also used for the Android launcher icon. Every launch opens on a white splash where the logo beats like a heart for about two seconds, before onboarding or sign-in.
 
 **Sandbox notices.** Until the server talks to KRA production, every business is shown as sandbox: the home card says "eTIMS sandbox", a Sandbox mode notice explains the four steps to production approval, and the issue confirmation, result screens and invoice pages say that sandbox invoices are tests and not valid for tax.
 
-**Credit notes.** An invoice approved by KRA can be reversed in full or in part (More actions or the Credit note button on the invoice). Choose how many of each item to reverse and KRA's refund reason; the credit note is sent to KRA as receipt type R pointing at the original invoice. The server refuses credit notes for invoices that are not approved, for other credit notes, and beyond what is left to credit. Credit notes show with a minus sign and are deducted from revenue, VAT and the reports.
+**KRA's specifications.** The server and app follow KRA's OSCU Specification v2.0 and the TIS Technical Specification v2.0 (both April 2023), and the GavaConnect sandbox Postman collection:
+
+- KRA's code lists: tax types A exempt, B 16%, C zero rated, D non-VAT, E 8% (B is the default); payment codes 01–07; credit note reasons 01–06; two-digit branch IDs (`00`).
+- The sales payload is sent flat, as in the specification, with numeric invoice numbers (`invcNo`). Each device numbers its own sequence, and credit notes point at the original with `orgInvcNo`.
+- Device set-up reads `data.info` (CMC key, SCU ID, MRC number).
+- The receipt follows the TIS layout:
+  - title (TAX INVOICE, CREDIT NOTE with ORIGINAL CU INVOICE NO.), buyer, items with their tax letter, totals and the tax table;
+  - SCU information: date and time, SCU ID, CU invoice number, receipt counter, and the internal data and signature in groups of four;
+  - the KRA QR link (`…/indexEtimsReceiptData?Data=` + PIN + branch + signature);
+  - TIS information.
+- Copies, training and proforma receipts carry the designation above the items and as a watermark, and "THIS IS NOT AN OFFICIAL RECEIPT" below the totals.
+- No receipt or PDF exists until KRA has accepted the invoice (section 10).
+- `KRA_API` chooses KRA's classic eTIMS API or the GavaConnect gateway (OAuth); see `deploy/.env.example`.
+
+Migration `0004` renames the tax letters of existing invoices and items to KRA's codes (old A 16% becomes B, old B 8% becomes E, old D exempt becomes A).
+
+**Reverse invoices.** When the business buys from a seller who cannot issue an eTIMS invoice (a farmer, say), it issues the invoice itself. Open it from **Reverse invoice** on the home screen, the Invoices menu or More → Business, and enter:
+
+- the seller's name;
+- optionally, the seller's PIN and receipt number;
+- the items and the payment.
+
+The server sends it to KRA as a purchase (`insertTrnsPurchase`, or `sendPurchaseTransactionInfo` on the gateway) with its own numbering. Reverse invoices are listed with the other invoices and marked "Reverse"; they are not counted as sales in the home card, reports or VAT. In the API: `transaction_type: purchase` with `supplier_name`, `supplier_tin` and `supplier_invoice_no`.
+
+**Daily reports (X, Z, PLU).** Under Reports → Daily X and Z reports (or More → Data → Daily reports), as TIS sections 15–18 require:
+
+- The **X report** shows sales since the last Z report:
+  - normal sales (NS) and credit notes (NC), with counts;
+  - taxable amounts and tax per rate, for NS and NC separately;
+  - payments by method;
+  - copies, training and proforma receipts;
+  - items sold and incomplete sales.
+- **Close the day** issues a numbered **Z report** with the same figures. It is stored as a business record, and the next X report starts from zero.
+- The **PLU report** lists each item sold in a chosen period: code, price, tax rate, quantity sold and credited, and amount. RevPay keeps no stock, so the stock column says so.
+
+API: `GET /api/mobile/reports/x/`, `POST`/`GET /api/mobile/reports/z/`, `GET /api/mobile/reports/z/{id}/`, `GET /api/mobile/reports/plu/?from=&to=`.
+
+**Credit notes.** An invoice approved by KRA can be reversed in full or in part (More actions or the Credit note button on the invoice). Choose how many of each item to reverse and the reason from KRA's list (missing quantity, missing data, damaged, wasted, raw material shortage, refund). The credit note is sent to KRA as receipt type R pointing at the original invoice. The server refuses credit notes for invoices that are not approved, for other credit notes, and beyond what is left to credit. Credit notes show with a minus sign and are deducted from revenue, VAT and the reports.
 
 **Retries.** Each invoice page says where it stands with KRA: waiting (VSCU batches), resending automatically with the attempt number and KRA's last answer, or rejected with KRA's reason and what to fix. Resend works in all three cases, after a confirmation.
 
@@ -46,10 +87,11 @@ The home screen puts this month's revenue, VAT and all-time sales on a black car
 
 **Result screens.** Issuing an invoice, registering or activating a device and saving the profile end on a full result screen (approved, saved/pending, or not accepted). Its back arrow, the Done button and the phone's back gesture all return to the page you were on before the form; View invoice opens the invoice in its place.
 
-The screenshots are drawn by the app's own widgets in `flutter test`, without a phone or emulator, from the demo data in `app/screenshots/fixtures.json`. After changing a screen, regenerate them:
+The screenshots are drawn by the app's own widgets in `flutter test`, without a phone or emulator, from the demo data in `app/screenshots/fixtures.json`. That data is captured from the real API: `capture_fixtures.py` starts the backend with mock KRA on a scratch database, issues the demo invoices and saves the responses. After changing the API or a screen, regenerate them:
 
 ```sh
-cd app && flutter test screenshots --update-goldens   # writes docs/screenshots/*.png
+cd app/screenshots && python3 capture_fixtures.py     # needs Go and a local Postgres
+cd .. && flutter test screenshots --update-goldens   # writes docs/screenshots/*.png
 ```
 
 ## Deployment status (15 December 2026)
@@ -60,7 +102,7 @@ cd app && flutter test screenshots --update-goldens   # writes docs/screenshots/
 | Database | PostgreSQL 17 container on the same server, healthy. |
 | Public address | `http://45.140.200.22:8095` (the server's IP, plain HTTP; `REVPAY_BIND=0.0.0.0` in `.env`). A domain with HTTPS (planned: `revpay.sdics.tech`) comes later. |
 | Android app | APK built with the new design; it points at `http://45.140.200.22:8095`. The address can also be changed on the sign-in screen (server icon). |
-| KRA | **Sandbox** (`KRA_USE_MOCK=false`, `KRA_ENVIRONMENT=sandbox`): calls go to `https://etims-api-sbx.kra.go.ke`. `/health` reports `"kra_mode":"sandbox"` (or `mock`, `production`). For production, set `KRA_ENVIRONMENT=production`. |
+| KRA | **Sandbox** (`KRA_USE_MOCK=false`, `KRA_ENVIRONMENT=sandbox`): calls go to `https://etims-api-sbx.kra.go.ke` (classic API; set `KRA_CONSUMER_KEY` and friends to use the GavaConnect gateway instead). `/health` reports `"kra_mode":"sandbox"` (or `mock`, `production`). For production, set `KRA_ENVIRONMENT=production`. |
 
 ### Try the app
 
@@ -75,8 +117,8 @@ cd app && flutter test screenshots --update-goldens   # writes docs/screenshots/
 
 In sandbox mode nothing is simulated: KRA's test servers must recognise the business and the device.
 
-1. Register the business's KRA PIN on the eTIMS sandbox and apply for an OSCU/VSCU device there. KRA issues a device serial number for that PIN and branch (`bhfId`, usually `00`).
-2. In the app, register the business with that PIN and serial (or add the device under More → KRA devices). The server calls `selectInitOsdcInfo`, and KRA returns the device's CMC key.
+1. Register the business's KRA PIN on the eTIMS sandbox and apply for an OSCU/VSCU device there. KRA issues a device serial number for that PIN and branch (`bhfId`, two digits, usually `00`). KRA's step-by-step sign-up guide and the eTIMS bio data and commitment forms are on kra.go.ke; the GavaConnect page (developer.go.ke) has the OSCU test cases KRA checks integrations against.
+2. In the app, register the business with that PIN and serial (or add the device under More → KRA devices). The server calls `selectInitOsdcInfo` (`/initialize` on the gateway), and KRA returns the device's CMC key, SCU ID and MRC number.
 3. Invoices are then signed with the CMC key and sent to KRA's sandbox. A made-up PIN or serial is rejected with `resultCd 901` ("It is not valid device").
 
 To go back to simulated responses, set `KRA_USE_MOCK=true` in `~/revpay/.env` and run `docker compose up -d`. The `.env` from before the switch is kept as `.env.bak-<date>`.
@@ -144,7 +186,7 @@ Three ways in besides typing an invoice. Import and the API are under **More →
 | | |
 |---|---|
 | Keys | Created in the app per system (*New key*, a name such as "Shop till", then a confirmation), shown once with a copy button (*New API key*), stored only as a SHA-256 hash, revocable. `rvp_test_…` in sandbox, `rvp_live_…` in production. Send as `Authorization: Bearer rvp_…`. |
-| Endpoints | `POST /api/v1/invoices` (one, waits for KRA; `?wait=false` to queue), `POST /api/v1/invoices/batch` (up to 500, queued), `GET /api/v1/invoices`, `GET /api/v1/invoices/{id}`, `GET /api/v1/invoices/ref/{external_ref}`, `POST /api/v1/invoices/{id}/resend`, `GET`/`PUT /api/v1/items` (up to 1,000). Credit notes: `transaction_type: refund` with `original_external_ref` and `refund_reason`. |
+| Endpoints | `POST /api/v1/invoices` (one, waits for KRA; `?wait=false` to queue), `POST /api/v1/invoices/batch` (up to 500, queued), `GET /api/v1/invoices`, `GET /api/v1/invoices/{id}`, `GET /api/v1/invoices/ref/{external_ref}`, `POST /api/v1/invoices/{id}/resend`, `GET`/`PUT /api/v1/items` (up to 1,000). Credit notes: `transaction_type: refund` with `original_external_ref` and `refund_reason` (KRA's 01–06). Reverse invoices: `transaction_type: purchase` with `supplier_name`, optional `supplier_tin` and `supplier_invoice_no`. |
 | No duplicates | Every invoice carries the caller's `external_ref`, unique per business. Sending it again returns the first invoice (`200`, `duplicate: true`, `Idempotent-Replayed: true`), so a till can always resend after a dropped connection. |
 | Webhook | One URL per business. `invoice.confirmed` and `invoice.failed` (and `ping` from *Send test*) are POSTed with `Revpay-Signature: t=<unix>,v1=<HMAC-SHA256 of "t.body">`. Failed deliveries retry up to 8 times with growing waits; the last 20 show in the app. Only public addresses are allowed. |
 | Limits | 10 requests a second per key (bursts of 60). |
@@ -156,7 +198,7 @@ Example:
 curl -X POST http://45.140.200.22:8095/api/v1/invoices \
   -H "Authorization: Bearer rvp_test_…" -H "Content-Type: application/json" \
   -d '{"external_ref":"POS-1001","customer_name":"Chebet Cafe","payment_type":"CARD",
-       "items":[{"item_name":"Milk 500ml","quantity":"12","unit_price":"55.00","tax_type":"A"}]}'
+       "items":[{"item_name":"Milk 500ml","quantity":"12","unit_price":"55.00","tax_type":"B"}]}'
 ```
 
 To issue invoices for other businesses' systems in production, Revpay must be a KRA-approved eTIMS third-party integrator (sandbox testing, the eTIMS Bio Data Form, KRA's technical review). VSCU is KRA's recommended unit for high volume and batch invoicing.
@@ -165,7 +207,7 @@ To issue invoices for other businesses' systems in production, Revpay must be a 
 
 1. **Start a new invoice.** Tap the black **+** in the middle of the bottom bar, or **New invoice** on the home card. The form opens empty (*New invoice*).
 2. **Customer (optional).** Type the customer's name, or leave it blank for a walk-in customer. If the customer wants to claim the VAT, enter their KRA PIN; the app checks the format (a letter, 9 digits, a letter) before anything is sent.
-3. **Add each item.** Tap **Add the first item** or **Add item**. Type the item name (it also searches your saved catalogue and fills in the price and tax type), the quantity and unit, the unit price before VAT and the tax type (A 16%, B 8%, C zero rated, D exempt, E special), then **Add to invoice** (*Add an item*). Tap a line to change it; swipe it left to remove it.
+3. **Add each item.** Tap **Add the first item** or **Add item**. Type the item name (it also searches your saved catalogue and fills in the price and tax type), the quantity and unit, the unit price before VAT and the tax type (KRA's codes: B 16%, E 8%, C zero rated, A exempt, D non-VAT), then **Add to invoice** (*Add an item*). Tap a line to change it; swipe it left to remove it.
 4. **Payment.** Choose how the customer paid: cash, mobile money, card, bank transfer or credit sale.
 5. **Check the totals.** Subtotal, VAT and total are worked out as you go, rounded the same way the server and KRA round them. The button at the bottom shows the total (*Ready to issue*).
 6. **Issue.** Tap **Issue invoice**. A confirmation shows the customer, number of items, payment and total, and says the invoice cannot be edited afterwards (*Confirm*). In sandbox it also says the invoice is a test.
@@ -184,6 +226,8 @@ To issue invoices for other businesses' systems in production, Revpay must be a 
 | **KRA's system is not always reachable.** A failed call usually means the invoice is lost or issued twice. | Every invoice is saved before it is sent. If KRA does not answer, a background worker retries with growing waits, and the invoice page shows exactly where it stands. Invoice numbers are unique per device, so a retry never creates a duplicate. |
 | **KRA rejections are hard to understand.** eTIMS answers with codes. | The app shows KRA's reason in plain words with what to fix (device, customer PIN or items), and a **Resend** button. |
 | **Mistakes and returns.** An issued eTIMS invoice cannot be edited or deleted. | Credit notes: reverse an approved invoice in full or part with KRA's reason. The server refuses credits larger than what is left, so the books cannot go negative by mistake, and the reports deduct credits from sales and VAT. |
+| **Buying from people who cannot invoice.** Farmers and small suppliers often have no eTIMS, so the buyer has no invoice to claim the expense. | Reverse invoices: the buyer issues the invoice for the seller from the app, and KRA records it as the buyer's purchase. |
+| **KRA's daily reports.** A TIS must produce X and Z daily reports and an item (PLU) report. | Daily reports in the app: X at any time, Z to close the day (kept as a record), PLU for any period. |
 | **Knowing what is owed to KRA.** VAT has to be added up from many receipts. | The home card and Reports show revenue and VAT for any period, by tax type and by item, with credit notes netted out, and export to Excel for the accountant. |
 | **Going live safely.** Businesses need to test before KRA approves them for production. | Sandbox mode: everything works against KRA's test system, and the app says clearly on every invoice that it is a test and lists the steps to production approval. Switching to production is one server setting. |
 | **Typing items one by one, and businesses that already have a till or ERP.** | Pick several items in one go, upload a whole day's sales from Excel or CSV, or connect the till, ERP or online shop through the Developer API. Every invoice carries the system's own reference, so nothing is reported to KRA twice. |

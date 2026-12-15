@@ -51,7 +51,7 @@ class _CreditFormState extends ConsumerState<_CreditForm> {
               code: _items[i].code,
               quantity: _qty[i],
               price: _items[i].unitPrice,
-              taxType: _items[i].taxType.isEmpty ? 'A' : _items[i].taxType,
+              taxType: _items[i].taxType.isEmpty ? defaultTaxType : _items[i].taxType,
               unit: _items[i].unit.isEmpty ? 'PCS' : _items[i].unit,
             ),
       ];
@@ -79,7 +79,7 @@ class _CreditFormState extends ConsumerState<_CreditForm> {
         details: [
           ('Reverses', '${sale.kind} ${sale.shortNumber}'),
           ('Customer', sale.customerLabel),
-          ('Reason', refundReasons[_reason] ?? _reason!),
+          ('Reason', refundReasonLabel(_reason!)),
           ('Credit', money(_total / 100, currency: sale.currency)),
         ])) {
       return;
@@ -114,7 +114,7 @@ class _CreditFormState extends ConsumerState<_CreditForm> {
             ('Reverses', '${sale.kind} ${sale.shortNumber}'),
             ('Credit', money(cn.total, currency: cn.currency)),
             if (cn.receiptNo.isNotEmpty) ('KRA receipt', cn.receiptNo),
-            ('Reason', refundReasons[cn.refundReason] ?? cn.refundReason),
+            ('Reason', refundReasonLabel(cn.refundReason)),
           ],
           primaryLabel: 'View credit note',
           primaryLocation: '/invoices/${cn.id}',

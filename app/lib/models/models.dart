@@ -90,7 +90,7 @@ class Invoice {
   String get receiptNo => _s(j['receipt_no']);
   String get customerName => _s(j['customer_name']);
   String get customerTin => _s(j['customer_tin']);
-  String get customerLabel => customerName.isEmpty ? 'Walk-in customer' : customerName;
+  String get customerLabel => customerName.isEmpty ? (isReverse ? 'Seller' : 'Walk-in customer') : customerName;
   double get total => toDouble(j['total_amount']);
   double get tax => toDouble(j['tax_amount']);
   String get currency => _s(j['currency']).isEmpty ? 'KES' : _s(j['currency']);
@@ -116,8 +116,16 @@ class Invoice {
   String get originalInvoiceId => _s(j['original_invoice_id']);
   String get originalNumber => _s(j['original_receipt_no']);
   String get refundReason => _s(j['refund_reason']);
-  bool get canCredit => status == InvoiceStatus.confirmed && !isCreditNote;
-  String get kind => isCreditNote ? 'Credit note' : 'Invoice';
+  bool get canCredit => status == InvoiceStatus.confirmed && !isCreditNote && !isReverse;
+  String get kind => isCreditNote ? 'Credit note' : (isReverse ? 'Reverse invoice' : 'Invoice');
+
+  /// A reverse invoice: the business issues the invoice for a purchase from a
+  /// seller who cannot (a farmer, say); KRA records it as a purchase.
+  bool get isReverse => j['is_reverse_invoice'] == true || transactionType == 'purchase';
+  String get supplierInvoiceNo => _s(j['supplier_invoice_no']);
+
+  /// KRA's CU invoice number: SCU ID / receipt number.
+  String get cuInvoiceNo => _s(j['cu_invoice_no']).isNotEmpty ? _s(j['cu_invoice_no']) : receiptNo;
 
   /// The short end of the invoice number (SERIAL-DATE-NNNNNN), for lists.
   String get shortNumber {
@@ -148,38 +156,52 @@ class AppNotification {
   DateTime? get time => parseDate(j['timestamp']);
 }
 
-/// Tax types (KRA) and their rates in percent.
+/// KRA tax types (code class 04) and their rates in percent.
 const taxTypes = <String, (String, double)>{
-  'A': ('VAT 16%', 16),
-  'B': ('VAT 8%', 8),
-  'C': ('Zero rated', 0),
-  'D': ('Exempt', 0),
-  'E': ('Special', 0),
+  'A': ('Exempt', 0),
+  'B': ('VAT 16%', 16),
+  'C': ('Zero rated 0%', 0),
+  'D': ('Non-VAT', 0),
+  'E': ('VAT 8%', 8),
 };
+
+/// Standard-rated VAT, the usual choice.
+const defaultTaxType = 'B';
 
 const paymentTypes = <String, String>{
   'CASH': 'Cash',
   'MOBILE': 'Mobile money',
   'CARD': 'Card',
-  'BANK': 'Bank transfer',
-  'CREDIT': 'Credit sale',
+  'BANK': 'Bank',
+  'CREDIT': 'Credit',
+  'OTHER': 'Other',
 };
 
-/// KRA eTIMS refund reason codes, for credit notes.
+/// Payment labels, including the ones only the API sends.
+String paymentLabel(String code) => paymentTypes[code] ?? (code == 'CASH_CREDIT' ? 'Cash and credit' : code);
+
+/// KRA's credit note reasons (code class 32).
 const refundReasons = <String, String>{
-  '06': 'Goods returned (refund)',
-  '09': 'Wrong amount or price',
-  '10': 'Wrong quantity',
-  '11': 'Wrong item',
-  '03': 'Damaged',
-  '07': 'Wrong customer PIN',
-  '08': 'Wrong customer name',
-  '12': 'Wrong tax type',
+  '06': 'Refund (goods returned)',
   '01': 'Missing quantity',
-  '02': 'Missing item',
+  '02': 'Missing data',
+  '03': 'Damaged',
   '04': 'Wasted',
   '05': 'Raw material shortage',
-  '13': 'Other',
 };
+
+/// Reason names, including codes used before the app followed KRA's list.
+String refundReasonLabel(String code) =>
+    refundReasons[code] ??
+    const {
+      '07': 'Wrong customer PIN',
+      '08': 'Wrong customer name',
+      '09': 'Wrong amount or price',
+      '10': 'Wrong quantity',
+      '11': 'Wrong item',
+      '12': 'Wrong tax type',
+      '13': 'Other',
+    }[code] ??
+    code;
 
 const units = <String>['PCS', 'KG', 'LTR', 'MTR', 'BOX', 'PACK'];

@@ -137,7 +137,7 @@ class DashboardScreen extends ConsumerWidget {
                   const SizedBox(height: 14),
                   Row(children: [
                     Expanded(child: TileAction(icon: Icons.percent_rounded, label: 'VAT\nsummary', onTap: () => context.go('/reports'))),
-                    Expanded(child: TileAction(icon: Icons.storefront_rounded, label: 'Business\nprofile', onTap: () => context.push('/settings/profile'))),
+                    Expanded(child: TileAction(icon: Icons.swap_horiz_rounded, label: 'Reverse\ninvoice', onTap: () => context.push('/invoices/reverse'))),
                     Expanded(child: TileAction(icon: Icons.notifications_active_rounded, label: 'Alerts', badge: unread, onTap: () => context.push('/settings/notifications'))),
                     Expanded(child: TileAction(icon: Icons.support_agent_rounded, label: 'Help &\nsupport', onTap: () => context.push('/settings/help'))),
                   ]),

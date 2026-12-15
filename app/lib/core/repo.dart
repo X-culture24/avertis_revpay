@@ -96,6 +96,14 @@ class Repo {
       '/reports/summary/',
       query: from != null ? {'from': from, 'to': to} : {'period': period}));
 
+  // KRA TIS daily reports: X (sales since the last Z), Z (closes the day), PLU (items).
+  Future<Json> xReport() async => _data(await api.get('/reports/x/'));
+  Future<Json> issueZReport() async => _data(await api.post('/reports/z/'));
+  Future<List<Json>> zReports() async => _list((await api.get('/reports/z/'))['data']);
+  Future<Json> zReport(String id) async => _data(await api.get('/reports/z/$id/'));
+  Future<Json> pluReport({required String from, required String to}) async =>
+      _data(await api.get('/reports/plu/', query: {'from': from, 'to': to}));
+
   Future<String> vscuSync() async => '${(await api.post('/vscu/sync/'))['message'] ?? 'Synced'}';
 
   // notifications

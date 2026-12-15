@@ -168,7 +168,7 @@ func TestIntegrations(t *testing.T) {
 
 	// One invoice, sent twice with the same reference: one invoice only.
 	inv := map[string]any{"external_ref": "POS-1", "customer_name": "Chebet Cafe", "payment_type": "CARD",
-		"items": []map[string]any{{"item_name": "Milk 500ml", "quantity": 12, "unit_price": "55", "tax_type": "A"}}}
+		"items": []map[string]any{{"item_name": "Milk 500ml", "quantity": 12, "unit_price": "55", "tax_type": "B"}}}
 	code, out = e.call("POST", "/api/v1/invoices", key, inv)
 	first := data(out)
 	if code != 201 || first["status"] != "confirmed" || first["external_ref"] != "POS-1" || first["source"] != "api" {
@@ -208,7 +208,7 @@ func TestIntegrations(t *testing.T) {
 	// Credit note by the caller's reference.
 	code, out = e.call("POST", "/api/v1/invoices", key, map[string]any{"external_ref": "POS-1-R", "transaction_type": "refund",
 		"original_external_ref": "POS-1", "refund_reason": "06",
-		"items": []map[string]any{{"item_name": "Milk 500ml", "quantity": 2, "unit_price": "55", "tax_type": "A"}}})
+		"items": []map[string]any{{"item_name": "Milk 500ml", "quantity": 2, "unit_price": "55", "tax_type": "B"}}})
 	if code != 201 || data(out)["original_invoice_id"] != first["id"] {
 		t.Fatalf("credit by ref: %d %v", code, out)
 	}
@@ -231,8 +231,8 @@ func TestIntegrations(t *testing.T) {
 
 	// Import from the app: preview, then issue; uploading again issues nothing.
 	csvFile := "reference,customer_name,payment_type,item_name,quantity,unit_price,tax_type\n" +
-		"IMP-1,Kipchoge Hardware,CASH,Cement,2,850,A\nIMP-1,Kipchoge Hardware,CASH,Nails 1kg,3,\"1,200.00\",A\n" +
-		"IMP-2,,MOBILE,Paint,1,abc,A\nIMP-3,,CASH,Sand,1,500,C\nPOS-1,,CASH,Milk,1,55,A\n"
+		"IMP-1,Kipchoge Hardware,CASH,Cement,2,850,B\nIMP-1,Kipchoge Hardware,CASH,Nails 1kg,3,\"1,200.00\",B\n" +
+		"IMP-2,,MOBILE,Paint,1,abc,B\nIMP-3,,CASH,Sand,1,500,C\nPOS-1,,CASH,Milk,1,55,B\n"
 	code, out = e.upload("/api/mobile/invoices/import/", "sales.csv", csvFile)
 	d := data(out)
 	if code != 200 || d["dry_run"] != true || d["ready"].(float64) != 2 || d["errors"].(float64) != 1 || d["duplicates"].(float64) != 1 || d["total"] != "6648" {
@@ -255,11 +255,11 @@ func TestIntegrations(t *testing.T) {
 
 	// Items: import a sheet, then the API updates one by code.
 	code, out = e.upload("/api/mobile/items/import/?dry_run=false", "items.csv",
-		"item_code;item_name;unit_price;tax_type\nMLK500;Milk 500ml;55;A\nMAIZE2;Maize flour 2kg;180;C\nBAD;Bad;1;Z\n")
+		"item_code;item_name;unit_price;tax_type\nMLK500;Milk 500ml;55;B\nMAIZE2;Maize flour 2kg;180;C\nBAD;Bad;1;Z\n")
 	if d := data(out); code != 200 || d["added"].(float64) != 2 || len(d["row_errors"].([]any)) != 1 {
 		t.Fatalf("items import: %d %v", code, out)
 	}
-	code, out = e.call("PUT", "/api/v1/items", key, map[string]any{"items": []map[string]any{{"item_code": "MLK500", "item_name": "Milk 500ml", "unit_price": "60", "tax_type": "A"}}})
+	code, out = e.call("PUT", "/api/v1/items", key, map[string]any{"items": []map[string]any{{"item_code": "MLK500", "item_name": "Milk 500ml", "unit_price": "60", "tax_type": "B"}}})
 	if d := data(out); code != 200 || d["updated"].(float64) != 1 {
 		t.Fatalf("items put: %d %v", code, out)
 	}

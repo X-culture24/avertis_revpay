@@ -118,6 +118,11 @@ func (a *API) Router() http.Handler {
 				r.Get("/reports/", a.reports)
 				r.Post("/reports/generate/", a.generateReport)
 				r.Get("/reports/summary/", a.reportSummary)
+				r.Get("/reports/x/", a.xReport)
+				r.Get("/reports/z/", a.zReports)
+				r.Post("/reports/z/", a.issueZReport)
+				r.Get("/reports/z/{id}/", a.zReport)
+				r.Get("/reports/plu/", a.pluReport)
 
 				r.Post("/vscu/sync/", a.vscuSync)
 				r.Get("/vscu/status/", a.vscuStatus)

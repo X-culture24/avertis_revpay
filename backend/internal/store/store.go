@@ -159,13 +159,13 @@ func (s *Store) SetCompanyStatus(ctx context.Context, db DB, id uuid.UUID, statu
 // ---- devices ----
 
 const deviceCols = `id, company_id, device_type, integration_type, tin, bhf_id, serial_number, device_name, pos_version,
-	status, is_certified, last_sync, certification_date, created_at, coalesce(cmc_key_encrypted,'')`
+	status, is_certified, last_sync, certification_date, created_at, coalesce(cmc_key_encrypted,''), sdc_id, mrc_no`
 
 func (s *Store) scanDevice(r pgx.Row) (model.Device, error) {
 	var d model.Device
 	var enc string
 	err := r.Scan(&d.ID, &d.CompanyID, &d.DeviceType, &d.IntegrationType, &d.TIN, &d.BhfID, &d.SerialNumber, &d.DeviceName,
-		&d.POSVersion, &d.Status, &d.IsCertified, &d.LastSync, &d.CertificationDate, &d.CreatedAt, &enc)
+		&d.POSVersion, &d.Status, &d.IsCertified, &d.LastSync, &d.CertificationDate, &d.CreatedAt, &enc, &d.SdcID, &d.MrcNo)
 	if err != nil {
 		return d, notFound(err)
 	}
@@ -226,15 +226,23 @@ func (s *Store) CreateDevice(ctx context.Context, db DB, d model.Device) (model.
 		uuid.New(), d.CompanyID, d.DeviceType, d.IntegrationType, d.TIN, d.BhfID, d.SerialNumber, d.DeviceName, d.POSVersion))
 }
 
-// ActivateDevice stores the CMC key (encrypted) and marks the device active
-// and certified.
-func (s *Store) ActivateDevice(ctx context.Context, db DB, id uuid.UUID, cmcKey string) error {
-	enc, err := s.Box.Encrypt(cmcKey)
+// DeviceInfo is what KRA returns when a device is initialised.
+type DeviceInfo struct {
+	CMCKey, SdcID, MrcNo, DeviceID string
+}
+
+// ActivateDevice stores the CMC key (encrypted) and KRA's device details,
+// and marks the device active and certified.
+func (s *Store) ActivateDevice(ctx context.Context, db DB, id uuid.UUID, info DeviceInfo) error {
+	enc, err := s.Box.Encrypt(info.CMCKey)
 	if err != nil {
 		return err
 	}
 	_, err = db.Exec(ctx, `UPDATE kra_devices SET cmc_key_encrypted=$2, status='active', is_certified=TRUE,
-		certification_date=COALESCE(certification_date, now()), last_sync=now(), updated_at=now() WHERE id=$1`, id, enc)
+		certification_date=COALESCE(certification_date, now()), last_sync=now(), updated_at=now(),
+		sdc_id=CASE WHEN $3<>'' THEN $3 ELSE sdc_id END, mrc_no=CASE WHEN $4<>'' THEN $4 ELSE mrc_no END,
+		kra_device_id=CASE WHEN $5<>'' THEN $5 ELSE kra_device_id END WHERE id=$1`,
+		id, enc, info.SdcID, info.MrcNo, info.DeviceID)
 	return err
 }
 
@@ -282,4 +290,14 @@ func (s *Store) NextInvoiceNo(ctx context.Context, db DB, d model.Device, now ti
 		next = n + 1
 	}
 	return fmt.Sprintf("%s%06d", prefix, next), nil
+}
+
+// NextKRAInvcNo is the next invcNo in the device's series: one series for
+// sales and credit notes, another for purchases (reverse invoices). The
+// caller holds the device lock (ActiveDevice with lock).
+func (s *Store) NextKRAInvcNo(ctx context.Context, db DB, deviceID uuid.UUID, purchase bool) (int64, error) {
+	var n int64
+	err := db.QueryRow(ctx, `SELECT coalesce(max(kra_invc_no),0)+1 FROM kra_invoices
+		WHERE device_id=$1 AND (transaction_type='purchase')=$2`, deviceID, purchase).Scan(&n)
+	return n, err
 }

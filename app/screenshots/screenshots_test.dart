@@ -45,7 +45,9 @@ class _FixtureApi extends ApiClient {
   @override
   Future<Map<String, dynamic>> send(String method, String path,
       {Object? body, Map<String, dynamic>? query, bool auth = true}) async {
-    final key = RegExp(r'^/invoices/[0-9a-f-]{36}/$').hasMatch(path) ? '/invoices/ID/' : path;
+    final key = path
+        .replaceFirst(RegExp(r'^/invoices/[0-9a-f-]{36}/'), '/invoices/ID/')
+        .replaceFirst(RegExp(r'^/reports/z/[0-9a-f-]{36}/'), '/reports/z/ID/');
     final v = fixtures['$method $key'] ?? fixtures[key];
     if (v == null) throw ApiException('No fixture for $path');
     return (v as Map).cast<String, dynamic>();
@@ -280,7 +282,7 @@ void main() {
     final id = ((fixtures['/invoices/ID/'] as Map)['data'] as Map)['id'];
     c.read(routerProvider).push('/invoices/$id/credit');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Goods returned (refund)'));
+    await tester.tap(find.text('Refund (goods returned)'));
     await _shot(tester, '14-credit-note');
   });
 
@@ -334,5 +336,30 @@ void main() {
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     await _shot(tester, '23-api-key');
+  });
+
+  testWidgets('receipt', (tester) async {
+    final c = await _app(tester);
+    final id = ((fixtures['/invoices/ID/'] as Map)['data'] as Map)['id'];
+    c.read(routerProvider).push('/invoices/$id/receipt');
+    await _shot(tester, '24-receipt');
+  });
+
+  testWidgets('reverse invoice', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).push('/invoices/reverse');
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Wanjiku Farm');
+    await tester.enterText(fields.at(1), 'A123456789Z');
+    await tester.enterText(fields.at(2), '17');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _shot(tester, '25-reverse-invoice');
+  });
+
+  testWidgets('daily reports', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).push('/reports/daily');
+    await _shot(tester, '26-x-report');
   });
 }

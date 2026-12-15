@@ -17,6 +17,7 @@ import (
 	"github.com/X-culture24/avertis_revpay/backend/internal/config"
 	"github.com/X-culture24/avertis_revpay/backend/internal/db"
 	"github.com/X-culture24/avertis_revpay/backend/internal/kra"
+	"github.com/X-culture24/avertis_revpay/backend/internal/receipt"
 	"github.com/X-culture24/avertis_revpay/backend/internal/secret"
 	"github.com/X-culture24/avertis_revpay/backend/internal/service"
 	"github.com/X-culture24/avertis_revpay/backend/internal/store"
@@ -63,12 +64,18 @@ func run(log *slog.Logger, migrateOnly, runWorker bool) error {
 	}
 	st := &store.Store{Pool: pool, Box: box}
 
+	if cfg.KRAEnvironment != "production" {
+		receipt.QRBase = receipt.SandboxQRBase
+	}
 	var client kra.Client
 	if cfg.KRAUseMock {
 		client = kra.NewMock(pool)
 		log.Warn("KRA mock mode: invoices are not sent to KRA (set KRA_USE_MOCK=false to go live)")
 	} else {
-		client = kra.NewHTTP(pool, cfg.KRABaseURL(), cfg.KRAAPIKey, cfg.KRAEnvironment, cfg.KRATimeout)
+		client = kra.NewHTTP(pool, kra.Options{API: cfg.KRAAPI, BaseURL: cfg.KRABaseURL(), TokenURL: cfg.KRATokenURL,
+			ConsumerKey: cfg.KRAConsumerKey, ConsumerSecret: cfg.KRAConsumerSecret, AppID: cfg.KRAAppID,
+			Env: cfg.KRAEnvironment, Timeout: cfg.KRATimeout})
+		log.Info("KRA eTIMS", "api", cfg.KRAAPI, "url", cfg.KRABaseURL())
 	}
 	svc := &service.Service{Store: st, KRA: client, Log: log, MaxOfflineHours: 24}
 	if cfg.Debug {

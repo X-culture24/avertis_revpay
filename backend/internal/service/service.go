@@ -54,7 +54,7 @@ func (s *Service) now() time.Time {
 var (
 	tinRE    = regexp.MustCompile(`^[A-Z0-9]{11}$`)
 	custTIN  = regexp.MustCompile(`^[A-Z0-9]{11}$`)
-	bhfRE    = regexp.MustCompile(`^\d{3}$`)
+	bhfRE    = regexp.MustCompile(`^\d{2}$`)
 	emailRE  = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 	serialRE = regexp.MustCompile(`^[A-Za-z0-9._-]{3,50}$`)
 )
@@ -64,6 +64,19 @@ func ValidEmail(e string) bool     { return emailRE.MatchString(e) }
 func ValidSerial(s string) bool    { return serialRE.MatchString(s) }
 func NormalizeTIN(t string) string { return strings.ToUpper(strings.TrimSpace(t)) }
 
+// NormalizeBhfID is KRA's 2-character branch ID: empty means the head office
+// (00), and the 3-digit form the app used before ("000", "001") is shortened.
+func NormalizeBhfID(b string) string {
+	b = strings.TrimSpace(b)
+	switch {
+	case b == "":
+		return "00"
+	case len(b) == 3 && b[0] == '0':
+		return b[1:]
+	}
+	return b
+}
+
 // ---- devices ----
 
 // ActivateDevice initialises the device with KRA and stores its CMC key.
@@ -71,19 +84,20 @@ func NormalizeTIN(t string) string { return strings.ToUpper(strings.TrimSpace(t)
 // device is marked failed and the KRA error returned.
 func (s *Service) ActivateDevice(ctx context.Context, c model.Company, d model.Device) (model.Device, error) {
 	if d.DeviceType == "vscu" {
-		if err := s.Store.ActivateDevice(ctx, s.Store.Pool, d.ID, ""); err != nil {
+		if err := s.Store.ActivateDevice(ctx, s.Store.Pool, d.ID, store.DeviceInfo{}); err != nil {
 			return d, err
 		}
 		return s.Store.Device(ctx, s.Store.Pool, c.ID, d.ID)
 	}
-	res, err := s.KRA.InitDevice(ctx, c.ID, d.TIN, d.BhfID, d.SerialNumber, d.DeviceName)
+	res, err := s.KRA.InitDevice(ctx, c.ID, d.TIN, d.BhfID, d.SerialNumber)
 	if err != nil {
 		s.Log.Warn("device init failed", "device", d.SerialNumber, "err", err)
 		_ = s.Store.SetDeviceStatus(ctx, s.Store.Pool, d.ID, "failed", false)
 		return d, &Problem{Status: 502, Message: "KRA could not register the device: " + err.Error(), Code: "kra_init_failed"}
 	}
 	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
-		if err := s.Store.ActivateDevice(ctx, tx, d.ID, res.CMCKey); err != nil {
+		info := store.DeviceInfo{CMCKey: res.CMCKey, SdcID: res.SdcID, MrcNo: res.MrcNo, DeviceID: res.DeviceID}
+		if err := s.Store.ActivateDevice(ctx, tx, d.ID, info); err != nil {
 			return err
 		}
 		if c.Status == "pending" || c.Status == "pending_approval" {
@@ -116,11 +130,9 @@ func (s *Service) RegisterDevice(ctx context.Context, c model.Company, in NewDev
 	if in.DeviceType != "oscu" && in.DeviceType != "vscu" {
 		return model.Device{}, bad("device_type must be oscu or vscu")
 	}
-	if in.BhfID == "" {
-		in.BhfID = "000"
-	}
+	in.BhfID = NormalizeBhfID(in.BhfID)
 	if !bhfRE.MatchString(in.BhfID) {
-		return model.Device{}, bad("Branch ID must be exactly 3 digits")
+		return model.Device{}, bad("Branch ID must be 2 digits, e.g. 00 for the head office")
 	}
 	if in.SerialNumber == "" {
 		in.SerialNumber = fmt.Sprintf("REV-%s-%s-%s", c.TIN, s.now().Format("20060102"), strings.ToUpper(uuid.NewString()[:6]))
@@ -214,9 +226,12 @@ type NewInvoice struct {
 	OriginalReceiptNo string
 	TransactionDate   *time.Time
 	// Credit notes (TransactionType "refund"): the approved sale they
-	// reverse and KRA's refund reason code (see RefundReasons).
+	// reverse and KRA's credit note reason code (see RefundReasons).
+	// Reverse invoices (TransactionType "purchase"): the customer fields
+	// hold the seller; SupplierInvoiceNo is the seller's number, if any.
 	OriginalInvoiceID *uuid.UUID
 	RefundReason      string
+	SupplierInvoiceNo string
 	// OriginalExternalRef names the sale by the caller's reference instead.
 	OriginalExternalRef string
 	// TotalAmount, when given, must equal the items plus tax (to the cent).
@@ -241,16 +256,15 @@ type NewItem struct {
 }
 
 var (
-	paymentTypes     = map[string]bool{"CASH": true, "CARD": true, "MOBILE": true, "BANK": true, "CREDIT": true}
+	paymentTypes     = model.PaymentCodes
 	receiptTypes     = map[string]bool{"normal": true, "copy": true, "proforma": true, "training": true}
-	transactionTypes = map[string]bool{"sale": true, "refund": true}
+	transactionTypes = map[string]bool{"sale": true, "refund": true, "purchase": true}
 )
 
-// RefundReasons are KRA eTIMS refund reason codes for credit notes.
+// RefundReasons are KRA's credit note reasons (code class 32, OSCU spec 4.17).
 var RefundReasons = map[string]string{
-	"01": "Missing quantity", "02": "Missing item", "03": "Damaged", "04": "Wasted", "05": "Raw material shortage",
-	"06": "Refund", "07": "Wrong customer PIN", "08": "Wrong customer name", "09": "Wrong amount or price",
-	"10": "Wrong quantity", "11": "Wrong item", "12": "Wrong tax type", "13": "Other",
+	"01": "Missing quantity", "02": "Missing data", "03": "Damaged", "04": "Wasted", "05": "Raw material shortage",
+	"06": "Refund",
 }
 
 // buildInvoice validates the request and works out line and invoice totals.
@@ -263,6 +277,7 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 		IsCopy: in.IsCopy, OriginalReceiptNo: strings.TrimSpace(in.OriginalReceiptNo),
 		OriginalInvoiceID: in.OriginalInvoiceID, RefundReason: strings.TrimSpace(in.RefundReason),
 		ExternalRef: strings.TrimSpace(in.ExternalRef), Source: in.Source,
+		SupplierInvoiceNo: strings.TrimSpace(in.SupplierInvoiceNo),
 	}
 	if inv.Source == "" {
 		inv.Source = "app"
@@ -280,14 +295,14 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 		inv.Currency = "KES"
 	}
 	fields := map[string]string{}
-	if !paymentTypes[inv.PaymentType] {
-		fields["payment_type"] = "Must be one of CASH, CARD, MOBILE, BANK, CREDIT"
+	if _, ok := paymentTypes[inv.PaymentType]; !ok {
+		fields["payment_type"] = "Must be one of CASH, CARD, MOBILE, BANK, CREDIT, CASH_CREDIT, OTHER"
 	}
 	if !receiptTypes[inv.ReceiptType] {
 		fields["receipt_type"] = "Must be one of normal, copy, proforma, training"
 	}
 	if !transactionTypes[inv.TransactionType] {
-		fields["transaction_type"] = "Must be sale or refund"
+		fields["transaction_type"] = "Must be sale, refund or purchase"
 	}
 	if inv.CustomerTIN != "" && !custTIN.MatchString(inv.CustomerTIN) {
 		fields["customer_tin"] = "Customer PIN must be 11 letters or digits"
@@ -320,6 +335,21 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 	} else if inv.OriginalInvoiceID != nil || inv.RefundReason != "" || in.OriginalExternalRef != "" {
 		fields["transaction_type"] = "Only credit notes (refund) may reference an invoice or a refund reason"
 	}
+	if inv.TransactionType == "purchase" {
+		// A reverse invoice: the business records what it bought from a
+		// seller who cannot issue an eTIMS invoice.
+		if inv.CustomerName == "" {
+			fields["customer_name"] = "Enter the seller's name"
+		}
+		if inv.IsCopy || inv.ReceiptType != "normal" {
+			fields["receipt_type"] = "A reverse invoice is always a normal receipt"
+		}
+		if len(inv.SupplierInvoiceNo) > 50 {
+			fields["supplier_invoice_no"] = "At most 50 characters"
+		}
+	} else if inv.SupplierInvoiceNo != "" {
+		fields["supplier_invoice_no"] = "Only reverse invoices (purchase) have a seller's invoice number"
+	}
 	if len(in.Items) == 0 {
 		fields["items"] = "Invoice must contain at least one item"
 	}
@@ -332,7 +362,7 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 		code, name := strings.TrimSpace(it.ItemCode), strings.TrimSpace(it.ItemName)
 		tax := strings.ToUpper(strings.TrimSpace(it.TaxType))
 		if tax == "" {
-			tax = "A"
+			tax = model.DefaultTaxType
 		}
 		rate, ok := model.TaxRates[tax]
 		switch {
@@ -347,7 +377,7 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 		case it.UnitPrice.IsNegative():
 			fields[key] = "Unit price cannot be negative"
 		case !ok:
-			fields[key] = "Tax type must be A, B, C, D or E"
+			fields[key] = "Tax type must be A (exempt), B (16%), C (0%), D (non-VAT) or E (8%)"
 		}
 		if code == "" {
 			code = fmt.Sprintf("ITEM%03d", i+1)
@@ -370,8 +400,8 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 	if in.TotalAmount != nil && in.TotalAmount.Sub(inv.TotalAmount).Abs().GreaterThan(decimal.New(1, -2)) {
 		return inv, bad(fmt.Sprintf("Total amount %s does not match the items plus tax (%s)", in.TotalAmount.StringFixed(2), inv.TotalAmount.StringFixed(2)))
 	}
-	if inv.TransactionType == "sale" && !inv.TotalAmount.IsPositive() {
-		return inv, bad("Sale transactions must have a positive amount")
+	if inv.TransactionType != "refund" && !inv.TotalAmount.IsPositive() {
+		return inv, bad("The total must be more than zero")
 	}
 	if inv.TotalAmount.GreaterThanOrEqual(decimal.New(1, 10)) {
 		return inv, bad("Total amount is too large")
@@ -397,6 +427,9 @@ func (s *Service) checkCredit(ctx context.Context, tx pgx.Tx, c model.Company, i
 	if sale.TransactionType == "refund" {
 		return &Problem{Status: 400, Message: "A credit note cannot itself be credited.", Code: "invalid"}, nil
 	}
+	if sale.TransactionType != "sale" {
+		return &Problem{Status: 400, Message: "Only sales can be credited.", Code: "invalid"}, nil
+	}
 	if sale.Status != "confirmed" {
 		return &Problem{Status: 400, Message: "Only invoices approved by KRA can be credited.", Code: "invalid"}, nil
 	}
@@ -408,7 +441,11 @@ func (s *Service) checkCredit(ctx context.Context, tx pgx.Tx, c model.Company, i
 		return &Problem{Status: 400, Code: "invalid",
 			Message: fmt.Sprintf("A credit note cannot exceed what is left to credit on %s: %s %s.", sale.InvoiceNo, sale.Currency, left.StringFixed(2))}, nil
 	}
-	inv.OriginalReceiptNo = sale.InvoiceNo
+	inv.OriginalReceiptNo = sale.ReceiptNo
+	if inv.OriginalReceiptNo == "" {
+		inv.OriginalReceiptNo = sale.InvoiceNo
+	}
+	inv.OriginalKRAInvcNo = sale.KRAInvcNo
 	if inv.CustomerName == "" {
 		inv.CustomerName = sale.CustomerName
 	}
@@ -480,6 +517,10 @@ func (s *Service) create(ctx context.Context, c model.Company, inv model.Invoice
 			return p
 		}
 		inv.InvoiceNo, err = s.Store.NextInvoiceNo(ctx, tx, device, now)
+		if err != nil {
+			return err
+		}
+		inv.KRAInvcNo, err = s.Store.NextKRAInvcNo(ctx, tx, device.ID, inv.TransactionType == "purchase")
 		if err != nil {
 			return err
 		}
@@ -555,11 +596,13 @@ const MaxAttempts = 5
 // submit sends inv to KRA and saves the result. attempts is how many
 // retry-queue attempts have been made (0 on the first send).
 func (s *Service) submit(ctx context.Context, inv *model.Invoice, d model.Device, retry bool, attempts int) error {
-	res := s.KRA.SendSale(ctx, *inv, d, retry)
+	res := s.KRA.Send(ctx, *inv, d, retry)
 	now := s.now()
 	if res.OK {
 		inv.Status, inv.ErrorMessage = "confirmed", ""
-		inv.ReceiptNo, inv.InternalData, inv.ReceiptSignature = res.ReceiptNo, res.InternalData, res.Signature
+		inv.InternalData, inv.ReceiptSignature = res.InternalData, res.Signature
+		inv.SCUReceiptNo, inv.SCUTotalReceiptNo, inv.SCUDateTime, inv.SCUID = res.CurRcptNo, res.TotRcptNo, res.SDCDateTime, d.SdcID
+		inv.ReceiptNo = receipt.CUInvoiceNo(*inv)
 		inv.SyncedAt = &now
 		inv.QRCodeData = receipt.QRData(*inv, d)
 		if err := s.Store.SaveKRAResult(ctx, s.Store.Pool, inv); err != nil {

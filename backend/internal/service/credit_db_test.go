@@ -82,7 +82,8 @@ func TestCreditNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cn.Status != "confirmed" || cn.OriginalReceiptNo != sale.InvoiceNo || cn.CustomerName != "Kipchoge Hardware" ||
+	if cn.Status != "confirmed" || cn.OriginalReceiptNo != sale.ReceiptNo || cn.OriginalKRAInvcNo != sale.KRAInvcNo ||
+		fake.last.OriginalKRAInvcNo != sale.KRAInvcNo || cn.KRAInvcNo != sale.KRAInvcNo+1 || cn.CustomerName != "Kipchoge Hardware" ||
 		cn.OriginalInvoiceID == nil || *cn.OriginalInvoiceID != sale.ID || cn.RefundReason != "06" {
 		t.Fatalf("credit note %+v", cn)
 	}
@@ -91,7 +92,7 @@ func TestCreditNotes(t *testing.T) {
 		t.Fatal("over-credit accepted")
 	}
 	t.Log(problem(err))
-	if _, err := svc.CreateInvoice(ctx, c, NewInvoice{TransactionType: "refund", OriginalInvoiceID: &sale.ID, RefundReason: "09", Items: item(400)}); err != nil {
+	if _, err := svc.CreateInvoice(ctx, c, NewInvoice{TransactionType: "refund", OriginalInvoiceID: &sale.ID, RefundReason: "01", Items: item(400)}); err != nil {
 		t.Fatalf("crediting exactly what is left: %v", err)
 	}
 
@@ -101,8 +102,8 @@ func TestCreditNotes(t *testing.T) {
 	}
 
 	// KRA payload: receipt type R pointing at the sale.
-	p := kra.SalesPayload(cn, model.Device{})["trnsSalesSaveWrReq"].(map[string]any)
-	if p["rcptTyCd"] != "R" || p["orgInvcNo"] != sale.InvoiceNo || p["rfdRsnCd"] != "06" {
+	p := kra.SalesPayload(cn, model.Device{})
+	if p["rcptTyCd"] != "R" || p["orgInvcNo"] != sale.KRAInvcNo || p["rfdRsnCd"] != "06" {
 		t.Fatalf("payload %v %v %v", p["rcptTyCd"], p["orgInvcNo"], p["rfdRsnCd"])
 	}
 

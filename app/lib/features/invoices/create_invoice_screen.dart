@@ -14,7 +14,7 @@ import '../../widgets/result_screen.dart';
 
 /// A line on the invoice being written. Prices exclude VAT, as on the server.
 class Line {
-  Line({required this.name, this.code = '', required this.quantity, required this.price, this.taxType = 'A', this.unit = 'PCS'});
+  Line({required this.name, this.code = '', required this.quantity, required this.price, this.taxType = defaultTaxType, this.unit = 'PCS'});
   String name, code, taxType, unit;
   double quantity, price;
 
@@ -33,8 +33,12 @@ class Line {
       };
 }
 
+/// A new invoice, or with [reverse] a reverse invoice: the business issues
+/// the invoice for a purchase from a seller who cannot issue an eTIMS invoice
+/// (a farmer, say), and KRA records it as the business's purchase.
 class CreateInvoiceScreen extends ConsumerStatefulWidget {
-  const CreateInvoiceScreen({super.key});
+  const CreateInvoiceScreen({super.key, this.reverse = false});
+  final bool reverse;
 
   @override
   ConsumerState<CreateInvoiceScreen> createState() => _CreateInvoiceScreenState();
@@ -43,7 +47,9 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
 class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   final _customer = TextEditingController();
   final _customerTin = TextEditingController();
+  final _sellerInvoice = TextEditingController();
   final _tinKey = GlobalKey<FormFieldState<String>>();
+  final _nameKey = GlobalKey<FormFieldState<String>>();
   final List<Line> _lines = [];
   String _payment = 'CASH';
   bool _done = false; // issued: leave without asking
@@ -53,6 +59,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   void dispose() {
     _customer.dispose();
     _customerTin.dispose();
+    _sellerInvoice.dispose();
     super.dispose();
   }
 
@@ -100,18 +107,24 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       toast(context, 'Add at least one item', error: true);
       return;
     }
-    if (_tinKey.currentState?.validate() == false) return;
+    final nameOk = _nameKey.currentState?.validate() ?? true;
+    if (_tinKey.currentState?.validate() == false || !nameOk) return;
     final customer = _customer.text.trim();
     final sandbox = ref.read(sessionProvider).value?.company?.sandbox ?? false;
+    final reverse = widget.reverse;
     if (!await confirm(context,
-        title: 'Issue this invoice?',
-        message: 'It will be sent to KRA straight away. An issued invoice cannot be edited; issue a credit note to reverse it.'
-            '${sandbox ? '\n\nSandbox: this is a test sent to KRA\'s sandbox, not a valid tax invoice.' : ''}',
+        title: reverse ? 'Issue this reverse invoice?' : 'Issue this invoice?',
+        message: (reverse
+                ? 'KRA records it straight away as your purchase from $customer. It cannot be edited afterwards.'
+                : 'It will be sent to KRA straight away. An issued invoice cannot be edited; issue a credit note to reverse it.') +
+            (sandbox ? '\n\nSandbox: this is a test sent to KRA\'s sandbox, not a valid tax invoice.' : ''),
         action: 'Issue',
         details: [
-          ('Customer', customer.isEmpty ? 'Walk-in customer' : customer),
+          (reverse ? 'Seller' : 'Customer', customer.isEmpty ? 'Walk-in customer' : customer),
+          if (reverse && _customerTin.text.trim().isNotEmpty) ('Seller PIN', _customerTin.text.trim().toUpperCase()),
+          if (reverse && _sellerInvoice.text.trim().isNotEmpty) ('Seller\'s invoice', _sellerInvoice.text.trim()),
           ('Items', '${_lines.length}'),
-          ('Paid by', paymentTypes[_payment] ?? _payment),
+          ('Paid by', paymentLabel(_payment)),
           ('Total', money((_net + _tax) / 100)),
         ])) {
       return;
@@ -122,6 +135,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       final r = await ref.read(repoProvider).createInvoice({
         if (_customer.text.trim().isNotEmpty) 'customer_name': _customer.text.trim(),
         if (_customerTin.text.trim().isNotEmpty) 'customer_tin': _customerTin.text.trim().toUpperCase(),
+        if (reverse) 'transaction_type': 'purchase',
+        if (reverse && _sellerInvoice.text.trim().isNotEmpty) 'supplier_invoice_no': _sellerInvoice.text.trim(),
         'payment_type': _payment,
         'items': [for (final l in _lines) l.toJson()],
       });
@@ -130,12 +145,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       if (!mounted) return;
       final inv = r.invoice;
       final details = [
-        ('Customer', inv.customerLabel),
+        (reverse ? 'Seller' : 'Customer', inv.customerLabel),
         ('Amount', money(inv.total, currency: inv.currency)),
-        if (inv.receiptNo.isNotEmpty) ('KRA receipt', inv.receiptNo),
+        if (inv.cuInvoiceNo.isNotEmpty) ('CU invoice no.', inv.cuInvoiceNo),
         ('Invoice no.', inv.shortNumber),
       ];
       final (kind, title, message) = switch (inv.status) {
+        InvoiceStatus.confirmed when reverse =>
+          (ResultKind.success, 'Reverse invoice recorded', 'KRA recorded the purchase. Share the invoice with the seller.'),
         InvoiceStatus.confirmed => (ResultKind.success, 'Invoice approved', 'KRA approved your invoice. The receipt is ready to share.'),
         InvoiceStatus.failed => (ResultKind.failed, 'KRA did not accept it',
             r.message.isEmpty ? 'The invoice was saved. Open it to see why, then resend.' : r.message),
@@ -168,34 +185,63 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       canPop: _done || (_lines.isEmpty && !_busy),
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop || _busy) return;
-        if (await confirm(context, title: 'Discard invoice?', message: 'The items you added will be lost.', action: 'Discard', destructive: true) &&
+        if (await confirm(context,
+                title: widget.reverse ? 'Discard reverse invoice?' : 'Discard invoice?',
+                message: 'The items you added will be lost.',
+                action: 'Discard',
+                destructive: true) &&
             context.mounted) {
           Navigator.of(context).pop();
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('New invoice')),
+        appBar: AppBar(title: Text(widget.reverse ? 'Reverse invoice' : 'New invoice')),
         body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
+          if (widget.reverse) ...[
+            const Text(
+              'For buying from a seller who cannot issue an eTIMS invoice, such as a farmer. '
+              'You issue the invoice for them, and KRA records it as your purchase.',
+              style: TextStyle(color: AppColors.muted, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+          ],
           SectionCard(
-            title: 'Customer',
+            title: widget.reverse ? 'Seller' : 'Customer',
             padding: const EdgeInsets.all(14),
             child: Column(children: [
-              TextField(
-                controller: _customer,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Name (optional)', hintText: 'Walk-in customer'),
-              ),
+              if (widget.reverse)
+                TextFormField(
+                  key: _nameKey,
+                  controller: _customer,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Seller name', hintText: 'e.g. Wanjiku Farm'),
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'Enter the seller\'s name' : null,
+                )
+              else
+                TextField(
+                  controller: _customer,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Name (optional)', hintText: 'Walk-in customer'),
+                ),
               const SizedBox(height: 12),
               TextFormField(
                 key: _tinKey,
                 controller: _customerTin,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'Customer KRA PIN (optional)'),
+                decoration: InputDecoration(labelText: widget.reverse ? 'Seller KRA PIN (optional)' : 'Customer KRA PIN (optional)'),
                 validator: (v) {
                   final s = (v ?? '').trim().toUpperCase();
                   return s.isEmpty || RegExp(r'^[A-Z]\d{9}[A-Z]$').hasMatch(s) ? null : 'A KRA PIN is a letter, 9 digits and a letter';
                 },
               ),
+              if (widget.reverse) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _sellerInvoice,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Seller\'s receipt or delivery no. (optional)'),
+                ),
+              ],
             ]),
           ),
           const SizedBox(height: 24),
@@ -291,7 +337,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       SizedBox(width: 12),
                       Text('Sending to KRA…'),
                     ])
-                  : Text(_lines.isEmpty ? 'Issue invoice' : 'Issue invoice · ${money((_net + _tax) / 100)}'),
+                  : Text(() {
+                      final label = widget.reverse ? 'Issue reverse invoice' : 'Issue invoice';
+                      return _lines.isEmpty ? label : '$label · ${money((_net + _tax) / 100)}';
+                    }()),
             ),
           ),
         ),
@@ -314,7 +363,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
   late final _name = TextEditingController(text: widget.initial?.name);
   late final _qty = TextEditingController(text: widget.initial == null ? '1' : qty(widget.initial!.quantity));
   late final _price = TextEditingController(text: widget.initial?.price.toStringAsFixed(2));
-  late String _tax = widget.initial?.taxType ?? 'A';
+  late String _tax = widget.initial?.taxType ?? defaultTaxType;
   late String _unit = widget.initial?.unit ?? 'PCS';
   late String _code = widget.initial?.code ?? '';
   List<CatalogueItem> _suggestions = [];
@@ -497,7 +546,7 @@ class _PickItemsSheetState extends ConsumerState<_PickItemsSheet> {
         code: it.code,
         quantity: q,
         price: it.price ?? 0,
-        taxType: taxTypes.containsKey(it.taxType) ? it.taxType : 'A',
+        taxType: taxTypes.containsKey(it.taxType) ? it.taxType : defaultTaxType,
         unit: it.unit.isEmpty ? 'PCS' : it.unit,
       );
 

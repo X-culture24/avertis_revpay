@@ -349,12 +349,12 @@ func (a *API) template(w http.ResponseWriter, r *http.Request) {
 	switch kind {
 	case "invoices":
 		rows = [][]string{service.InvoiceColumns,
-			{"POS-1001", "Chebet Cafe", "P051234567X", "CARD", "MLK500", "Milk 500ml", "12", "55.00", "A", "PCS"},
-			{"POS-1001", "Chebet Cafe", "P051234567X", "CARD", "BRD400", "Bread 400g", "6", "60.00", "A", "PCS"},
-			{"POS-1002", "", "", "CASH", "SUG2", "Sugar 2kg", "1", "340.00", "A", "PCS"}}
+			{"POS-1001", "Chebet Cafe", "P051234567X", "CARD", "MLK500", "Milk 500ml", "12", "55.00", "B", "PCS"},
+			{"POS-1001", "Chebet Cafe", "P051234567X", "CARD", "BRD400", "Bread 400g", "6", "60.00", "B", "PCS"},
+			{"POS-1002", "", "", "CASH", "SUG2", "Sugar 2kg", "1", "340.00", "B", "PCS"}}
 	case "items":
 		rows = [][]string{service.ItemColumns,
-			{"MLK500", "Milk 500ml", "55.00", "A", "PCS", "Dairy"},
+			{"MLK500", "Milk 500ml", "55.00", "B", "PCS", "Dairy"},
 			{"MAIZE2", "Maize flour 2kg", "180.00", "C", "PCS", "Flour"}}
 	default:
 		fail(w, 404, "Not found", "not_found")

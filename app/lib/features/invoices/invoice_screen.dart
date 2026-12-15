@@ -88,7 +88,8 @@ class InvoiceScreen extends ConsumerWidget {
             ActionsMenu(actions: [
               MenuAction('View receipt', Icons.receipt_outlined, () => context.push('/invoices/$id/receipt'),
                   enabled: inv.status == InvoiceStatus.confirmed),
-              MenuAction('Share PDF', Icons.picture_as_pdf_outlined, () => _pdf(context, ref, inv)),
+              MenuAction('Share PDF', Icons.picture_as_pdf_outlined, () => _pdf(context, ref, inv),
+                  enabled: inv.status == InvoiceStatus.confirmed),
               MenuAction('Send to KRA again', Icons.sync, () => _resync(context, ref), enabled: inv.canResync),
               if (inv.canCredit) MenuAction('Issue credit note', Icons.undo_rounded, () => context.push('/invoices/$id/credit')),
               MenuAction('Copy invoice number', Icons.copy, () {
@@ -117,7 +118,16 @@ class InvoiceScreen extends ConsumerWidget {
                       : () => toast(context, 'The receipt is ready once KRA approves the invoice.'),
                 ),
               ),
-              Expanded(child: QuickAction(icon: Icons.ios_share_rounded, label: 'Share PDF', onTap: () => _pdf(context, ref, inv))),
+              // KRA's TIS rules: no receipt of any kind before KRA has answered.
+              Expanded(
+                child: QuickAction(
+                  icon: Icons.ios_share_rounded,
+                  label: 'Share PDF',
+                  onTap: inv.status == InvoiceStatus.confirmed
+                      ? () => _pdf(context, ref, inv)
+                      : () => toast(context, 'The PDF is ready once KRA approves the invoice.'),
+                ),
+              ),
               Expanded(
                 child: inv.canResync
                     ? QuickAction(icon: Icons.sync_rounded, label: 'Resend', onTap: () => _resync(context, ref))
@@ -138,14 +148,18 @@ class InvoiceScreen extends ConsumerWidget {
             SectionCard(
               title: 'Details',
               child: Column(children: [
-                InfoRow(inv.isCreditNote ? 'Credit note no.' : 'Invoice no.', inv.number, selectable: true),
+                InfoRow(inv.isCreditNote ? 'Credit note no.' : inv.isReverse ? 'Reverse invoice no.' : 'Invoice no.', inv.number, selectable: true),
                 if (inv.isCreditNote && inv.originalNumber.isNotEmpty) InfoRow('Reverses', inv.originalNumber, selectable: true),
-                if (inv.isCreditNote && inv.refundReason.isNotEmpty) InfoRow('Reason', refundReasons[inv.refundReason] ?? inv.refundReason),
-                InfoRow('KRA receipt', inv.receiptNo.isEmpty ? 'Not yet issued' : inv.receiptNo, selectable: true),
+                if (inv.isCreditNote && inv.refundReason.isNotEmpty) InfoRow('Reason', refundReasonLabel(inv.refundReason)),
+                if (inv.isReverse)
+                  InfoRow('KRA', inv.status == InvoiceStatus.confirmed ? 'Recorded as your purchase' : 'Not yet recorded')
+                else
+                  InfoRow('CU invoice no.', inv.cuInvoiceNo.isEmpty ? 'Not yet issued' : inv.cuInvoiceNo, selectable: true),
                 InfoRow('Date', dateTime(inv.transactionDate ?? inv.createdAt)),
-                InfoRow('Customer', inv.customerLabel),
-                if (inv.customerTin.isNotEmpty) InfoRow('Customer PIN', inv.customerTin),
-                InfoRow('Paid by', paymentTypes[inv.paymentType] ?? inv.paymentType),
+                InfoRow(inv.isReverse ? 'Seller' : 'Customer', inv.customerLabel),
+                if (inv.customerTin.isNotEmpty) InfoRow(inv.isReverse ? 'Seller PIN' : 'Customer PIN', inv.customerTin),
+                if (inv.supplierInvoiceNo.isNotEmpty) InfoRow('Seller\'s invoice', inv.supplierInvoiceNo),
+                InfoRow('Paid by', paymentLabel(inv.paymentType)),
                 if (inv.mode.isNotEmpty) InfoRow('Device mode', inv.mode.toUpperCase()),
                 if (inv.syncedAt != null) InfoRow('Sent to KRA', dateTime(inv.syncedAt)),
               ]),

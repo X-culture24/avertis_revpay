@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/format.dart';
@@ -65,6 +66,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         title: const Text('Reports', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
         actions: [
           ActionsMenu(actions: [
+            MenuAction('Daily X and Z reports', Icons.lock_clock_rounded, () => context.push('/reports/daily')),
             MenuAction('Custom dates', Icons.date_range, _custom),
             MenuAction('Export to Excel', Icons.table_view_outlined, _export),
             MenuAction('Refresh', Icons.refresh, () => ref.invalidate(_summaryProvider(_q))),
@@ -189,7 +191,7 @@ class _Report extends StatelessWidget {
         const SizedBox(height: 24),
         SectionCard(
           title: 'Payment methods',
-          child: _Breakdown(_list('by_payment_type'), label: (k) => paymentTypes[k] ?? k),
+          child: _Breakdown(_list('by_payment_type'), label: paymentLabel),
         ),
         const SizedBox(height: 24),
         SectionCard(

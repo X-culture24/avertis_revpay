@@ -86,6 +86,8 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 26),
         MenuGroup(title: 'Business', children: [
+          MenuRow(icon: Icons.swap_horiz_rounded, title: 'Reverse invoice', subtitle: 'Buying from a farmer or seller who can\'t invoice',
+              onTap: () => context.push('/invoices/reverse')),
           MenuRow(icon: Icons.storefront_rounded, title: 'Business profile', subtitle: 'Name, phone and address',
               onTap: () => context.push('/settings/profile')),
           MenuRow(icon: Icons.point_of_sale_rounded, title: 'KRA devices', subtitle: 'OSCU and VSCU registration',
@@ -102,6 +104,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ]),
         MenuGroup(title: 'Data', children: [
+          MenuRow(icon: Icons.lock_clock_rounded, title: 'Daily reports', subtitle: 'X and Z reports, items sold (PLU)',
+              onTap: () => context.push('/reports/daily')),
           MenuRow(icon: Icons.table_view_rounded, title: 'Export invoices', subtitle: 'Excel file for your accountant',
               onTap: () => _export(context, ref)),
           MenuRow(icon: Icons.cloud_upload_outlined, title: 'Send queued invoices', subtitle: 'For VSCU devices',

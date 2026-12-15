@@ -14,7 +14,8 @@ const invoiceCols = `i.id, i.invoice_no, coalesce(i.receipt_no,''), i.device_id,
 	i.currency, i.customer_tin, i.customer_name, i.payment_type, i.receipt_type, i.transaction_type, coalesce(i.qr_code_data,''),
 	i.is_copy, coalesce(i.original_receipt_no,''), coalesce(i.internal_data,''), coalesce(i.receipt_signature,''), i.synced_at,
 	coalesce(i.error_message,''), i.status, i.transaction_date, i.retry_count, i.created_at, i.updated_at,
-	i.original_invoice_id, i.refund_reason, i.external_ref, i.source`
+	i.original_invoice_id, i.refund_reason, i.external_ref, i.source, coalesce(i.kra_invc_no,0), coalesce(i.scu_receipt_no,0),
+	coalesce(i.scu_total_receipt_no,0), i.scu_datetime, i.scu_id, i.supplier_invoice_no, coalesce(i.original_kra_invc_no,0)`
 
 func scanInvoice(r pgx.Row) (model.Invoice, error) {
 	var v model.Invoice
@@ -22,7 +23,8 @@ func scanInvoice(r pgx.Row) (model.Invoice, error) {
 		&v.Currency, &v.CustomerTIN, &v.CustomerName, &v.PaymentType, &v.ReceiptType, &v.TransactionType, &v.QRCodeData,
 		&v.IsCopy, &v.OriginalReceiptNo, &v.InternalData, &v.ReceiptSignature, &v.SyncedAt,
 		&v.ErrorMessage, &v.Status, &v.TransactionDate, &v.RetryCount, &v.CreatedAt, &v.UpdatedAt,
-		&v.OriginalInvoiceID, &v.RefundReason, &v.ExternalRef, &v.Source)
+		&v.OriginalInvoiceID, &v.RefundReason, &v.ExternalRef, &v.Source, &v.KRAInvcNo, &v.SCUReceiptNo,
+		&v.SCUTotalReceiptNo, &v.SCUDateTime, &v.SCUID, &v.SupplierInvoiceNo, &v.OriginalKRAInvcNo)
 	return v, notFound(err)
 }
 
@@ -165,12 +167,13 @@ func (s *Store) CreateInvoice(ctx context.Context, db DB, v *model.Invoice) erro
 	v.ID = uuid.New()
 	err := db.QueryRow(ctx, `INSERT INTO kra_invoices (id, invoice_no, device_id, company_id, tin, total_amount, tax_amount,
 		currency, customer_tin, customer_name, payment_type, receipt_type, transaction_type, is_copy, original_receipt_no,
-		status, transaction_date, original_invoice_id, refund_reason, external_ref, source)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULLIF($15,''),'pending',$16,$17,$18,$19,$20)
+		status, transaction_date, original_invoice_id, refund_reason, external_ref, source, kra_invc_no, supplier_invoice_no,
+		original_kra_invc_no)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULLIF($15,''),'pending',$16,$17,$18,$19,$20,$21,$22,NULLIF($23,0))
 		RETURNING created_at, updated_at`,
 		v.ID, v.InvoiceNo, v.DeviceID, v.CompanyID, v.TIN, v.TotalAmount, v.TaxAmount, v.Currency, v.CustomerTIN,
 		v.CustomerName, v.PaymentType, v.ReceiptType, v.TransactionType, v.IsCopy, v.OriginalReceiptNo, v.TransactionDate,
-		v.OriginalInvoiceID, v.RefundReason, v.ExternalRef, v.Source,
+		v.OriginalInvoiceID, v.RefundReason, v.ExternalRef, v.Source, v.KRAInvcNo, v.SupplierInvoiceNo, v.OriginalKRAInvcNo,
 	).Scan(&v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		return err
@@ -205,8 +208,10 @@ func (s *Store) CreditedTotal(ctx context.Context, db DB, saleID uuid.UUID) (dec
 func (s *Store) SaveKRAResult(ctx context.Context, db DB, v *model.Invoice) error {
 	return db.QueryRow(ctx, `UPDATE kra_invoices SET receipt_no=NULLIF($2,''), internal_data=NULLIF($3,''),
 		receipt_signature=NULLIF($4,''), qr_code_data=NULLIF($5,''), status=$6, error_message=NULLIF($7,''),
-		synced_at=$8, retry_count=$9, updated_at=now() WHERE id=$1 RETURNING updated_at`,
+		synced_at=$8, retry_count=$9, scu_receipt_no=NULLIF($10,0), scu_total_receipt_no=NULLIF($11,0), scu_datetime=$12,
+		scu_id=$13, updated_at=now() WHERE id=$1 RETURNING updated_at`,
 		v.ID, v.ReceiptNo, v.InternalData, v.ReceiptSignature, v.QRCodeData, v.Status, v.ErrorMessage, v.SyncedAt, v.RetryCount,
+		v.SCUReceiptNo, v.SCUTotalReceiptNo, v.SCUDateTime, v.SCUID,
 	).Scan(&v.UpdatedAt)
 }
 

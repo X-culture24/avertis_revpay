@@ -399,7 +399,7 @@ func (s *Service) ImportItems(ctx context.Context, c model.Company, t Sheet, dry
 		it := store.Item{ItemCode: cell(row, cCode), ItemName: cell(row, cName), TaxType: strings.ToUpper(cell(row, cTax)),
 			UnitOfMeasure: strings.ToUpper(cell(row, cUnit)), Category: cell(row, cCat)}
 		if it.TaxType == "" {
-			it.TaxType = "A"
+			it.TaxType = model.DefaultTaxType
 		}
 		if it.UnitOfMeasure == "" {
 			it.UnitOfMeasure = "PCS"

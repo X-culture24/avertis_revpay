@@ -129,6 +129,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
         actions: [
           ActionsMenu(actions: [
             MenuAction('New invoice', Icons.add, () => context.push('/invoices/new')),
+            MenuAction('Reverse invoice', Icons.swap_horiz_rounded, () => context.push('/invoices/reverse')),
             MenuAction('Export to Excel', Icons.table_view_outlined, _export),
             MenuAction('Retry failed invoices', Icons.sync_problem_outlined, _retryAll),
             MenuAction('Refresh', Icons.refresh, _reload),
