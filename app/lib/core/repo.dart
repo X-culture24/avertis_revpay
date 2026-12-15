@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart' show FormData, MultipartFile;
+
 import '../models/models.dart';
 import 'api.dart';
 
@@ -115,4 +117,34 @@ class Repo {
           .map((k, v) => MapEntry('$k', v == true));
 
   Future<void> saveNotificationSettings(Map<String, bool> s) => api.post('/notifications/settings/', {'settings': s});
+
+  // imports (CSV or Excel)
+  Future<Json> _upload(String path, List<int> bytes, String name, bool dryRun) async => _data(await api.send('POST', path,
+      query: {'dry_run': '$dryRun'}, body: FormData.fromMap({'file': MultipartFile.fromBytes(bytes, filename: name)})));
+
+  Future<Json> importInvoices(List<int> bytes, String name, {required bool dryRun}) =>
+      _upload('/invoices/import/', bytes, name, dryRun);
+
+  Future<Json> importItems(List<int> bytes, String name, {required bool dryRun}) =>
+      _upload('/items/import/', bytes, name, dryRun);
+
+  Future<({List<int> bytes, String name})> template(String name) =>
+      api.download('GET', '/templates/$name', fallbackName: 'revpay-$name');
+
+  // developer API: keys and webhook
+  Future<List<Json>> apiKeys() async => _list((await api.get('/api-keys/'))['data']);
+
+  /// Returns the full key, shown once.
+  Future<String> createApiKey(String name) async => '${_data(await api.post('/api-keys/', {'name': name}))['key']}';
+
+  Future<void> revokeApiKey(String id) => api.delete('/api-keys/$id/');
+
+  Future<Json> webhook() async => _data(await api.get('/webhook/'));
+
+  Future<Json> saveWebhook(String url, {bool enabled = true, bool rotateSecret = false}) async =>
+      _data(await api.send('PUT', '/webhook/', body: {'url': url, 'enabled': enabled, 'rotate_secret': rotateSecret}));
+
+  Future<void> deleteWebhook() => api.delete('/webhook/');
+
+  Future<String> testWebhook() async => '${(await api.post('/webhook/test/'))['message'] ?? 'Queued'}';
 }

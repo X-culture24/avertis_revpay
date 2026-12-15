@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -101,7 +102,18 @@ func (a *API) Router() http.Handler {
 				r.Get("/invoices/{id}/pdf/", a.invoicePDF)
 
 				r.Get("/items/", a.items)
-				r.With(a.requireStaff).Post("/items/", a.createItem)
+				r.Post("/items/", a.createItem)
+				r.Post("/items/import/", a.importItems)
+				r.Post("/invoices/import/", a.importInvoices)
+				r.Get("/templates/{name}", a.template)
+
+				r.Get("/api-keys/", a.listAPIKeys)
+				r.Post("/api-keys/", a.createAPIKey)
+				r.Delete("/api-keys/{id}/", a.revokeAPIKey)
+				r.Get("/webhook/", a.getWebhook)
+				r.Put("/webhook/", a.putWebhook)
+				r.Delete("/webhook/", a.deleteWebhook)
+				r.Post("/webhook/test/", a.testWebhook)
 
 				r.Get("/reports/", a.reports)
 				r.Post("/reports/generate/", a.generateReport)
@@ -120,6 +132,7 @@ func (a *API) Router() http.Handler {
 			})
 		})
 	})
+	a.v1(r)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "Not found", "not_found") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) { fail(w, 405, "Method not allowed", "method_not_allowed") })
 	return r
@@ -265,7 +278,7 @@ func (a *API) serverError(w http.ResponseWriter, r *http.Request, err error) {
 // decode reads a JSON body (at most 1 MiB) into v.
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	dec := json.NewDecoder(r.Body)
+	dec := jsonDecoder(r.Body)
 	if err := dec.Decode(v); err != nil {
 		fail(w, 400, "The request body is not valid JSON.", "invalid_json")
 		return false
@@ -281,3 +294,5 @@ func pathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	}
 	return id, true
 }
+
+func jsonDecoder(r io.Reader) *json.Decoder { return json.NewDecoder(r) }

@@ -120,6 +120,10 @@ func (s *Store) CompanyForUser(ctx context.Context, email string) (model.Company
 		WHERE lower(contact_email) = lower($1) ORDER BY created_at LIMIT 1`, email))
 }
 
+func (s *Store) CompanyByID(ctx context.Context, id uuid.UUID) (model.Company, error) {
+	return scanCompany(s.Pool.QueryRow(ctx, `SELECT `+companyCols+` FROM revpay_companies WHERE id=$1`, id))
+}
+
 func (s *Store) TINTaken(ctx context.Context, db DB, tin string) (bool, error) {
 	var taken bool
 	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM revpay_companies WHERE tin=$1)`, tin).Scan(&taken)

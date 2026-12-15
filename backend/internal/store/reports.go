@@ -210,20 +210,26 @@ type Item struct {
 
 const itemCols = `id, item_code, item_name, item_type, tax_type, default_price, unit_of_measure, description, category`
 
-func (s *Store) Items(ctx context.Context, search string) ([]Item, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT `+itemCols+` FROM kra_item_master WHERE is_active
+// Items are the company's own items and the shared catalogue; a company item
+// hides a shared one with the same code.
+func (s *Store) Items(ctx context.Context, companyID uuid.UUID, search string) ([]Item, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT `+itemCols+` FROM kra_item_master m WHERE is_active
+		AND (company_id=$2 OR (company_id IS NULL AND NOT EXISTS (
+			SELECT 1 FROM kra_item_master o WHERE o.company_id=$2 AND o.item_code=m.item_code)))
 		AND ($1='' OR item_name ILIKE '%'||$1||'%' OR item_code ILIKE '%'||$1||'%' OR category ILIKE '%'||$1||'%')
-		ORDER BY item_name LIMIT 500`, search)
+		ORDER BY item_name LIMIT 1000`, search, companyID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Item])
 }
 
-func (s *Store) CreateItem(ctx context.Context, it Item) (Item, error) {
+// CreateItem adds an item to the company's catalogue, or to the shared one
+// when companyID is nil.
+func (s *Store) CreateItem(ctx context.Context, companyID *uuid.UUID, it Item) (Item, error) {
 	rows, err := s.Pool.Query(ctx, `INSERT INTO kra_item_master (id, item_code, item_name, item_type, tax_type, default_price,
-		unit_of_measure, description, category) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING `+itemCols,
-		uuid.New(), it.ItemCode, it.ItemName, it.ItemType, it.TaxType, it.DefaultPrice, it.UnitOfMeasure, it.Description, it.Category)
+		unit_of_measure, description, category, company_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING `+itemCols,
+		uuid.New(), it.ItemCode, it.ItemName, it.ItemType, it.TaxType, it.DefaultPrice, it.UnitOfMeasure, it.Description, it.Category, companyID)
 	if err != nil {
 		return Item{}, err
 	}
@@ -324,4 +330,31 @@ func (s *Store) SaveNotificationSettings(ctx context.Context, companyID uuid.UUI
 	b, _ := json.Marshal(settings)
 	_, err := s.Pool.Exec(ctx, `UPDATE revpay_companies SET notification_settings=$2, updated_at=now() WHERE id=$1`, companyID, b)
 	return err
+}
+
+// UpsertItems adds the company's items or updates those with the same code,
+// in one transaction. It returns how many were added and how many updated.
+func (s *Store) UpsertItems(ctx context.Context, companyID uuid.UUID, items []Item) (added, updated int, err error) {
+	err = s.InTx(ctx, func(tx pgx.Tx) error {
+		for _, it := range items {
+			var inserted bool
+			if err := tx.QueryRow(ctx, `INSERT INTO kra_item_master (id, company_id, item_code, item_name, tax_type, default_price,
+				unit_of_measure, category, description) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+				ON CONFLICT (company_id, item_code) WHERE company_id IS NOT NULL DO UPDATE SET item_name=EXCLUDED.item_name,
+					tax_type=EXCLUDED.tax_type, default_price=EXCLUDED.default_price, unit_of_measure=EXCLUDED.unit_of_measure,
+					category=EXCLUDED.category, description=EXCLUDED.description, is_active=TRUE, updated_at=now()
+				RETURNING xmax = 0`,
+				uuid.New(), companyID, it.ItemCode, it.ItemName, it.TaxType, it.DefaultPrice, it.UnitOfMeasure, it.Category, it.Description,
+			).Scan(&inserted); err != nil {
+				return err
+			}
+			if inserted {
+				added++
+			} else {
+				updated++
+			}
+		}
+		return nil
+	})
+	return added, updated, err
 }

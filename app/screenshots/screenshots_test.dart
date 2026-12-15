@@ -13,15 +13,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:revpay_connect/core/api.dart';
-import 'package:revpay_connect/core/format.dart';
 import 'package:revpay_connect/core/providers.dart';
 import 'package:revpay_connect/features/onboarding/splash_screen.dart';
+import 'package:revpay_connect/features/integrations/import_screen.dart';
 import 'package:revpay_connect/core/router.dart';
 import 'package:revpay_connect/core/theme.dart';
 import 'package:revpay_connect/features/auth/register_screen.dart';
 import 'package:revpay_connect/features/onboarding/onboarding_screen.dart';
 import 'package:revpay_connect/main.dart';
-import 'package:revpay_connect/widgets/common.dart';
 import 'package:revpay_connect/widgets/result_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -224,6 +223,51 @@ void main() {
 
     await tester.tap(find.textContaining('Issue invoice'));
     await _shot(tester, '10-confirm');
+  });
+
+  testWidgets('pick items', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).push('/invoices/new');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pick several items'));
+    await tester.pumpAndSettle();
+    for (final (name, n) in [('Milk 500ml', 12), ('Bread 400g', 6), ('Sugar 2kg', 2)]) {
+      final row = find.ancestor(of: find.text(name), matching: find.byType(Row)).first;
+      for (var i = 0; i < n; i++) {
+        await tester.tap(find.descendant(of: row, matching: find.byTooltip('More')));
+        await tester.pump();
+      }
+    }
+    await _shot(tester, '18-pick-items');
+  });
+
+  testWidgets('import preview', (tester) async {
+    await _app(tester);
+    await tester.pumpWidget(const SizedBox()); // drop the router app
+    await _alone(
+        tester,
+        const ImportScreen(kind: ImportKind.invoices, fileName: 'december-sales.xlsx', preview: {
+          'dry_run': true, 'ready': 3, 'duplicates': 1, 'errors': 1, 'total': '9831.20',
+          'invoices': [
+            {'reference': 'POS-1001', 'customer': 'Chebet Cafe', 'items': 2, 'total': '1183.20', 'status': 'ready'},
+            {'reference': 'POS-1002', 'customer': 'Walk-in customer', 'items': 1, 'total': '394.40', 'status': 'ready'},
+            {'reference': 'INV-2207', 'customer': 'Kipchoge Hardware', 'items': 4, 'total': '8253.60', 'status': 'ready'},
+            {'reference': 'POS-0998', 'customer': 'Walk-in customer', 'items': 1, 'total': '63.80', 'status': 'duplicate',
+             'error': 'Already issued as #000003'},
+            {'reference': 'POS-1003', 'customer': 'Walk-in customer', 'items': 1, 'total': '0', 'status': 'error',
+             'error': 'Row 9: Unit price is not a number'},
+          ],
+          'row_errors': [
+            {'row': 9, 'reference': 'POS-1003', 'message': 'Unit price is not a number'}
+          ],
+        }));
+    await _shotOf(tester, '19-import');
+  });
+
+  testWidgets('developer api', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).push('/settings/developer');
+    await _shot(tester, '20-developer-api');
   });
 
   testWidgets('credit note', (tester) async {

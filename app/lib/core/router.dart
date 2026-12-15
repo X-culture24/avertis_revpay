@@ -16,6 +16,8 @@ import '../features/reports/reports_screen.dart';
 import '../features/settings/devices_screen.dart';
 import '../features/settings/help_screen.dart';
 import '../features/settings/notifications_screen.dart';
+import '../features/integrations/developer_screen.dart';
+import '../features/integrations/import_screen.dart';
 import '../features/settings/profile_screen.dart';
 import '../features/settings/settings_screen.dart';
 
@@ -73,6 +75,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/settings/devices', builder: (_, _) => const DevicesScreen()),
       GoRoute(path: '/settings/notifications', builder: (_, _) => const NotificationsScreen()),
       GoRoute(path: '/settings/help', builder: (_, _) => const HelpScreen()),
+      GoRoute(path: '/settings/import/invoices', builder: (_, _) => const ImportScreen(kind: ImportKind.invoices)),
+      GoRoute(path: '/settings/import/items', builder: (_, _) => const ImportScreen(kind: ImportKind.items)),
+      GoRoute(path: '/settings/developer', builder: (_, _) => const DeveloperScreen()),
       GoRoute(path: '/result', builder: (_, s) => ResultScreen(args: s.extra as ResultArgs)),
     ],
   );

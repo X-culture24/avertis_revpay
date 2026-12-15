@@ -79,6 +79,7 @@ func run(log *slog.Logger, migrateOnly, runWorker bool) error {
 
 	if runWorker {
 		go (&worker.Worker{Service: svc, Log: log}).Run(ctx)
+		go (&worker.Webhooks{Store: st, Log: log}).Run(ctx)
 	}
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: a.Router(), ReadHeaderTimeout: 10 * time.Second,

@@ -307,7 +307,7 @@ func (a *API) invoices(w http.ResponseWriter, r *http.Request) {
 	if limit < 1 || limit > 100 {
 		limit = 20
 	}
-	f := store.InvoiceFilter{Status: q.Get("status"), Search: strings.TrimSpace(q.Get("search"))}
+	f := store.InvoiceFilter{Status: q.Get("status"), Search: strings.TrimSpace(q.Get("search")), ExternalRef: strings.TrimSpace(q.Get("external_ref"))}
 	var err error
 	if f.From, err = parseDay(q.Get("from"), false); err == nil {
 		f.To, err = parseDay(q.Get("to"), true)
@@ -367,11 +367,7 @@ type invoiceItemIn struct {
 	UnitOfMeasure string      `json:"unit_of_measure"`
 }
 
-func (a *API) createInvoice(w http.ResponseWriter, r *http.Request) {
-	var in invoiceIn
-	if !decode(w, r, &in) {
-		return
-	}
+func (in invoiceIn) toNew() service.NewInvoice {
 	n := service.NewInvoice{CustomerName: in.CustomerName, CustomerTIN: in.CustomerTIN, PaymentType: in.PaymentType,
 		ReceiptType: in.ReceiptType, TransactionType: in.TransactionType, Currency: in.Currency, IsCopy: in.IsCopy,
 		OriginalReceiptNo: in.OriginalReceiptNo, TransactionDate: in.TransactionDate,
@@ -383,7 +379,15 @@ func (a *API) createInvoice(w http.ResponseWriter, r *http.Request) {
 		n.Items = append(n.Items, service.NewItem{ItemCode: it.ItemCode, ItemName: it.ItemName, Quantity: it.Quantity.Decimal,
 			UnitPrice: it.UnitPrice.Decimal, TaxType: it.TaxType, UnitOfMeasure: it.UnitOfMeasure})
 	}
-	v, err := a.Service.CreateInvoice(r.Context(), companyFrom(r), n)
+	return n
+}
+
+func (a *API) createInvoice(w http.ResponseWriter, r *http.Request) {
+	var in invoiceIn
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := a.Service.CreateInvoice(r.Context(), companyFrom(r), in.toNew())
 	if err != nil {
 		a.problem(w, r, err)
 		return
@@ -509,7 +513,7 @@ func (a *API) exportExcel(w http.ResponseWriter, r *http.Request) {
 // ---- items ----
 
 func (a *API) items(w http.ResponseWriter, r *http.Request) {
-	list, err := a.Store.Items(r.Context(), strings.TrimSpace(r.URL.Query().Get("search")))
+	list, err := a.Store.Items(r.Context(), companyFrom(r).ID, strings.TrimSpace(r.URL.Query().Get("search")))
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -521,6 +525,7 @@ func (a *API) createItem(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		store.Item
 		DefaultPrice flexDecimal `json:"default_price"`
+		Shared       bool        `json:"shared"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -541,7 +546,13 @@ func (a *API) createItem(w http.ResponseWriter, r *http.Request) {
 		p := in.DefaultPrice.Round(2)
 		it.DefaultPrice = &p
 	}
-	saved, err := a.Store.CreateItem(r.Context(), it)
+	// Staff may add to the shared catalogue with "shared": true.
+	var owner *uuid.UUID
+	if !(in.Shared && isStaff(r)) {
+		id := companyFrom(r).ID
+		owner = &id
+	}
+	saved, err := a.Store.CreateItem(r.Context(), owner, it)
 	if err != nil {
 		if strings.Contains(err.Error(), "23505") {
 			fail(w, 409, "An item with this code already exists.", "duplicate")

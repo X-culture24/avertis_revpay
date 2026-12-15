@@ -14,7 +14,7 @@ const invoiceCols = `i.id, i.invoice_no, coalesce(i.receipt_no,''), i.device_id,
 	i.currency, i.customer_tin, i.customer_name, i.payment_type, i.receipt_type, i.transaction_type, coalesce(i.qr_code_data,''),
 	i.is_copy, coalesce(i.original_receipt_no,''), coalesce(i.internal_data,''), coalesce(i.receipt_signature,''), i.synced_at,
 	coalesce(i.error_message,''), i.status, i.transaction_date, i.retry_count, i.created_at, i.updated_at,
-	i.original_invoice_id, i.refund_reason`
+	i.original_invoice_id, i.refund_reason, i.external_ref, i.source`
 
 func scanInvoice(r pgx.Row) (model.Invoice, error) {
 	var v model.Invoice
@@ -22,23 +22,25 @@ func scanInvoice(r pgx.Row) (model.Invoice, error) {
 		&v.Currency, &v.CustomerTIN, &v.CustomerName, &v.PaymentType, &v.ReceiptType, &v.TransactionType, &v.QRCodeData,
 		&v.IsCopy, &v.OriginalReceiptNo, &v.InternalData, &v.ReceiptSignature, &v.SyncedAt,
 		&v.ErrorMessage, &v.Status, &v.TransactionDate, &v.RetryCount, &v.CreatedAt, &v.UpdatedAt,
-		&v.OriginalInvoiceID, &v.RefundReason)
+		&v.OriginalInvoiceID, &v.RefundReason, &v.ExternalRef, &v.Source)
 	return v, notFound(err)
 }
 
 // InvoiceFilter narrows the invoice list.
 type InvoiceFilter struct {
-	Status string
-	Search string // invoice no, receipt no or customer name
-	From   *time.Time
-	To     *time.Time
+	Status      string
+	ExternalRef string
+	Search      string // invoice no, receipt no or customer name
+	From        *time.Time
+	To          *time.Time
 }
 
 func (f InvoiceFilter) where(companyID uuid.UUID) (string, []any) {
 	return `i.company_id=$1 AND ($2='' OR i.status=$2)
 		AND ($3='' OR i.invoice_no ILIKE '%'||$3||'%' OR i.receipt_no ILIKE '%'||$3||'%' OR i.customer_name ILIKE '%'||$3||'%')
-		AND ($4::timestamptz IS NULL OR i.created_at >= $4) AND ($5::timestamptz IS NULL OR i.created_at < $5)`,
-		[]any{companyID, f.Status, f.Search, f.From, f.To}
+		AND ($4::timestamptz IS NULL OR i.created_at >= $4) AND ($5::timestamptz IS NULL OR i.created_at < $5)
+		AND ($6='' OR i.external_ref=$6)`,
+		[]any{companyID, f.Status, f.Search, f.From, f.To, f.ExternalRef}
 }
 
 // Invoices returns one page of the company's invoices, newest first, with
@@ -51,7 +53,7 @@ func (s *Store) Invoices(ctx context.Context, companyID uuid.UUID, f InvoiceFilt
 	}
 	q := `SELECT ` + invoiceCols + ` FROM kra_invoices i WHERE ` + where + ` ORDER BY i.created_at DESC, i.id`
 	if limit > 0 {
-		q += ` LIMIT $6 OFFSET $7`
+		q += ` LIMIT $7 OFFSET $8`
 		args = append(args, limit, offset)
 	}
 	rows, err := s.Pool.Query(ctx, q, args...)
@@ -66,6 +68,16 @@ func (s *Store) Invoices(ctx context.Context, companyID uuid.UUID, f InvoiceFilt
 		return nil, 0, err
 	}
 	return list, total, nil
+}
+
+// InvoiceByRef is the company's invoice with the caller's reference.
+func (s *Store) InvoiceByRef(ctx context.Context, db DB, companyID uuid.UUID, ref string) (model.Invoice, error) {
+	var id uuid.UUID
+	err := db.QueryRow(ctx, `SELECT id FROM kra_invoices WHERE company_id=$1 AND external_ref=$2 AND external_ref<>''`, companyID, ref).Scan(&id)
+	if err != nil {
+		return model.Invoice{}, notFound(err)
+	}
+	return s.Invoice(ctx, db, companyID, id)
 }
 
 // Invoice is one of the company's invoices with items and device.
@@ -153,12 +165,12 @@ func (s *Store) CreateInvoice(ctx context.Context, db DB, v *model.Invoice) erro
 	v.ID = uuid.New()
 	err := db.QueryRow(ctx, `INSERT INTO kra_invoices (id, invoice_no, device_id, company_id, tin, total_amount, tax_amount,
 		currency, customer_tin, customer_name, payment_type, receipt_type, transaction_type, is_copy, original_receipt_no,
-		status, transaction_date, original_invoice_id, refund_reason)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULLIF($15,''),'pending',$16,$17,$18)
+		status, transaction_date, original_invoice_id, refund_reason, external_ref, source)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULLIF($15,''),'pending',$16,$17,$18,$19,$20)
 		RETURNING created_at, updated_at`,
 		v.ID, v.InvoiceNo, v.DeviceID, v.CompanyID, v.TIN, v.TotalAmount, v.TaxAmount, v.Currency, v.CustomerTIN,
 		v.CustomerName, v.PaymentType, v.ReceiptType, v.TransactionType, v.IsCopy, v.OriginalReceiptNo, v.TransactionDate,
-		v.OriginalInvoiceID, v.RefundReason,
+		v.OriginalInvoiceID, v.RefundReason, v.ExternalRef, v.Source,
 	).Scan(&v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		return err

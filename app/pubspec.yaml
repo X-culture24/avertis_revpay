@@ -1,13 +1,14 @@
 name: revpay_connect
 description: "Revpay Connect: KRA eTIMS invoicing."
 publish_to: 'none'
-version: 2.4.0+5
+version: 2.5.0+6
 
 environment:
   sdk: ^3.13.5
 
 dependencies:
   dio: ^5.11.1
+  file_picker: ^13.6.3
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.5.0

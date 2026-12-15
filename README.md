@@ -20,9 +20,9 @@ KRA eTIMS invoicing: a Go API (`backend/`) and a Flutter mobile app (`app/`), se
 |---|---|---|---|
 | <img src="docs/screenshots/11-success.png" width="200"> | <img src="docs/screenshots/08-invoices.png" width="200"> | <img src="docs/screenshots/09-invoice.png" width="200"> | <img src="docs/screenshots/14-credit-note.png" width="200"> |
 
-| Reports | More |
-|---|---|
-| <img src="docs/screenshots/12-reports.png" width="200"> | <img src="docs/screenshots/13-more.png" width="200"> |
+| Pick several items | Import invoices | Developer API | Reports | More |
+|---|---|---|---|---|
+| <img src="docs/screenshots/18-pick-items.png" width="200"> | <img src="docs/screenshots/19-import.png" width="200"> | <img src="docs/screenshots/20-developer-api.png" width="200"> | <img src="docs/screenshots/12-reports.png" width="200"> | <img src="docs/screenshots/13-more.png" width="200"> |
 
 **Logo and splash.** The app logo is the green "rp" mark with the RevPay wordmark (`app/assets/brand/`, from logo option 3), also used for the Android launcher icon. Every launch opens on a white splash where the logo beats like a heart for about two seconds, before onboarding or sign-in.
 
@@ -123,6 +123,40 @@ The API listens on `127.0.0.1:8095`. Expose it with an nginx site that proxies a
 
 To roll back, set `REVPAY_IMAGE=ghcr.io/x-culture24/avertis_revpay-backend:<sha>` in `.env` and run `docker compose up -d`.
 
+## Many invoices at once, and connecting other systems
+
+Three ways in besides typing an invoice, all under **More → Integrations**:
+
+**1. Pick several items.** On a new invoice, the list icon next to *Add item* opens your catalogue with a quantity stepper on every item. Set the quantities for the whole order and add them in one tap (*Pick several items*). Adding the same item again adds to its quantity.
+
+**2. Import from Excel or CSV.** *Import invoices* and *Import items* take a spreadsheet of up to 5,000 rows.
+- Download the template (Excel or CSV) from the same screen. Invoices: one row per item, rows with the same `reference` become one invoice (`reference, customer_name, customer_pin, payment_type, item_code, item_name, quantity, unit_price, tax_type, unit`). Items: `item_code, item_name, unit_price, tax_type, unit, category`.
+- The file is checked first: how many invoices are ready, already issued and wrong, with the row number and reason for each problem (*Import invoices*). Nothing is issued until you confirm.
+- The reference becomes the invoice's external reference, so a file uploaded twice never issues anything twice. Imported invoices go to KRA in the background with the usual retries.
+- Items with a code you already have are updated; new ones are added. Each business now has its own catalogue (the shared starter list still shows underneath).
+
+**3. Developer API** for tills, ERPs and online shops (*Developer API*):
+
+| | |
+|---|---|
+| Keys | Created in the app per system, shown once, stored only as a SHA-256 hash, revocable. `rvp_test_…` in sandbox, `rvp_live_…` in production. Send as `Authorization: Bearer rvp_…`. |
+| Endpoints | `POST /api/v1/invoices` (one, waits for KRA; `?wait=false` to queue), `POST /api/v1/invoices/batch` (up to 500, queued), `GET /api/v1/invoices`, `GET /api/v1/invoices/{id}`, `GET /api/v1/invoices/ref/{external_ref}`, `POST /api/v1/invoices/{id}/resend`, `GET`/`PUT /api/v1/items` (up to 1,000). Credit notes: `transaction_type: refund` with `original_external_ref` and `refund_reason`. |
+| No duplicates | Every invoice carries the caller's `external_ref`, unique per business. Sending it again returns the first invoice (`200`, `duplicate: true`, `Idempotent-Replayed: true`), so a till can always resend after a dropped connection. |
+| Webhook | One URL per business. `invoice.confirmed` and `invoice.failed` (and `ping` from *Send test*) are POSTed with `Revpay-Signature: t=<unix>,v1=<HMAC-SHA256 of "t.body">`. Failed deliveries retry up to 8 times with growing waits; the last 20 show in the app. Only public addresses are allowed. |
+| Limits | 10 requests a second per key (bursts of 60). |
+| Docs | OpenAPI specification at `/api/v1/openapi.yaml` (`backend/internal/api/openapi.yaml`). |
+
+Example:
+
+```sh
+curl -X POST http://45.140.200.22:8095/api/v1/invoices \
+  -H "Authorization: Bearer rvp_test_…" -H "Content-Type: application/json" \
+  -d '{"external_ref":"POS-1001","customer_name":"Chebet Cafe","payment_type":"CARD",
+       "items":[{"item_name":"Milk 500ml","quantity":"12","unit_price":"55.00","tax_type":"A"}]}'
+```
+
+To issue invoices for other businesses' systems in production, Revpay must be a KRA-approved eTIMS third-party integrator (sandbox testing, the eTIMS Bio Data Form, KRA's technical review). VSCU is KRA's recommended unit for high volume and batch invoicing.
+
 ## Issuing an invoice, step by step
 
 1. **Start a new invoice.** Tap the black **+** in the middle of the bottom bar, or **New invoice** on the home card. The form opens empty (*New invoice*).
@@ -148,5 +182,6 @@ To roll back, set `REVPAY_IMAGE=ghcr.io/x-culture24/avertis_revpay-backend:<sha>
 | **Mistakes and returns.** An issued eTIMS invoice cannot be edited or deleted. | Credit notes: reverse an approved invoice in full or part with KRA's reason. The server refuses credits larger than what is left, so the books cannot go negative by mistake, and the reports deduct credits from sales and VAT. |
 | **Knowing what is owed to KRA.** VAT has to be added up from many receipts. | The home card and Reports show revenue and VAT for any period, by tax type and by item, with credit notes netted out, and export to Excel for the accountant. |
 | **Going live safely.** Businesses need to test before KRA approves them for production. | Sandbox mode: everything works against KRA's test system, and the app says clearly on every invoice that it is a test and lists the steps to production approval. Switching to production is one server setting. |
+| **Typing items one by one, and businesses that already have a till or ERP.** | Pick several items in one go, upload a whole day's sales from Excel or CSV, or connect the till, ERP or online shop through the Developer API. Every invoice carries the system's own reference, so nothing is reported to KRA twice. |
 | **Branches and several tills.** | One business can have several KRA devices, online (OSCU) or virtual (VSCU, sent in batches), each managed from **More → KRA devices**. |
 

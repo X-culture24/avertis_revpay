@@ -217,9 +217,18 @@ type NewInvoice struct {
 	// reverse and KRA's refund reason code (see RefundReasons).
 	OriginalInvoiceID *uuid.UUID
 	RefundReason      string
+	// OriginalExternalRef names the sale by the caller's reference instead.
+	OriginalExternalRef string
 	// TotalAmount, when given, must equal the items plus tax (to the cent).
 	TotalAmount *decimal.Decimal
 	Items       []NewItem
+	// ExternalRef is the caller's own reference (POS receipt, ERP document):
+	// sending it again returns the first invoice instead of a new one.
+	ExternalRef string
+	Source      string // app | api | import
+	// Defer queues the invoice for the background sender instead of
+	// waiting for KRA (batches and imports).
+	Defer bool
 }
 
 type NewItem struct {
@@ -253,6 +262,10 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 		TransactionType: strings.ToLower(strings.TrimSpace(in.TransactionType)), Currency: strings.ToUpper(strings.TrimSpace(in.Currency)),
 		IsCopy: in.IsCopy, OriginalReceiptNo: strings.TrimSpace(in.OriginalReceiptNo),
 		OriginalInvoiceID: in.OriginalInvoiceID, RefundReason: strings.TrimSpace(in.RefundReason),
+		ExternalRef: strings.TrimSpace(in.ExternalRef), Source: in.Source,
+	}
+	if inv.Source == "" {
+		inv.Source = "app"
 	}
 	if inv.PaymentType == "" {
 		inv.PaymentType = "CASH"
@@ -282,6 +295,9 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 	if len(inv.CustomerName) > 200 {
 		fields["customer_name"] = "At most 200 characters"
 	}
+	if len(inv.ExternalRef) > 100 {
+		fields["external_ref"] = "At most 100 characters"
+	}
 	if len(inv.Currency) != 3 {
 		fields["currency"] = "Must be a 3-letter currency code"
 	}
@@ -295,13 +311,13 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 	}
 	if refund {
 		inv.OriginalReceiptNo = "" // set from the original invoice
-		if inv.OriginalInvoiceID == nil {
+		if inv.OriginalInvoiceID == nil && strings.TrimSpace(in.OriginalExternalRef) == "" {
 			fields["original_invoice_id"] = "A credit note must name the invoice it reverses"
 		}
 		if _, ok := RefundReasons[inv.RefundReason]; !ok {
 			fields["refund_reason"] = "Choose a KRA refund reason"
 		}
-	} else if inv.OriginalInvoiceID != nil || inv.RefundReason != "" {
+	} else if inv.OriginalInvoiceID != nil || inv.RefundReason != "" || in.OriginalExternalRef != "" {
 		fields["transaction_type"] = "Only credit notes (refund) may reference an invoice or a refund reason"
 	}
 	if len(in.Items) == 0 {
@@ -403,14 +419,55 @@ func (s *Service) checkCredit(ctx context.Context, tx pgx.Tx, c model.Company, i
 	return nil, nil
 }
 
+// CreateInvoice issues an invoice (see Issue); a repeated external reference
+// returns the first invoice.
 func (s *Service) CreateInvoice(ctx context.Context, c model.Company, in NewInvoice) (model.Invoice, error) {
-	inv, err := buildInvoice(in)
+	inv, _, err := s.Issue(ctx, c, in)
+	return inv, err
+}
+
+// Issue validates and saves the invoice with a new invoice number and, for
+// OSCU devices, sends it to KRA straight away (unless Defer). duplicate is
+// true when an invoice with the same external reference already existed: it
+// is returned unchanged and nothing is sent.
+func (s *Service) Issue(ctx context.Context, c model.Company, in NewInvoice) (inv model.Invoice, duplicate bool, err error) {
+	inv, err = buildInvoice(in)
 	if err != nil {
-		return inv, err
+		return inv, false, err
 	}
+	if inv.ExternalRef != "" {
+		if prev, err := s.Store.InvoiceByRef(ctx, s.Store.Pool, c.ID, inv.ExternalRef); err == nil {
+			return prev, true, nil
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return inv, false, err
+		}
+	}
+	if inv.TransactionType == "refund" && inv.OriginalInvoiceID == nil {
+		sale, err := s.Store.InvoiceByRef(ctx, s.Store.Pool, c.ID, strings.TrimSpace(in.OriginalExternalRef))
+		if errors.Is(err, store.ErrNotFound) {
+			return inv, false, &Problem{Status: 400, Message: "The invoice to credit was not found.", Fields: map[string]string{"original_external_ref": "Not found"}}
+		} else if err != nil {
+			return inv, false, err
+		}
+		inv.OriginalInvoiceID = &sale.ID
+	}
+	inv, err = s.create(ctx, c, inv, in)
+	if err != nil && inv.ExternalRef != "" && isUniqueViolation(err) {
+		// The same reference was sent twice at once: the other request won.
+		prev, perr := s.Store.InvoiceByRef(ctx, s.Store.Pool, c.ID, inv.ExternalRef)
+		if perr == nil {
+			return prev, true, nil
+		}
+	}
+	return inv, false, err
+}
+
+func isUniqueViolation(err error) bool { return err != nil && strings.Contains(err.Error(), "23505") }
+
+func (s *Service) create(ctx context.Context, c model.Company, inv model.Invoice, in NewInvoice) (model.Invoice, error) {
 	now := s.now()
 	var device model.Device
-	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+	err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
 		var err error
 		device, err = s.Store.ActiveDevice(ctx, tx, c.ID, true)
 		if errors.Is(err, store.ErrNotFound) {
@@ -445,9 +502,13 @@ func (s *Service) CreateInvoice(ctx context.Context, c model.Company, in NewInvo
 		return inv, err
 	}
 	inv.Device = &device
-	if device.DeviceType == "vscu" {
-		// VSCU invoices go to KRA in the background (batch).
-		if err := s.Store.QueueRetry(ctx, s.Store.Pool, inv.ID, now, "VSCU batch submission"); err != nil {
+	if device.DeviceType == "vscu" || in.Defer {
+		// VSCU invoices, batches and imports go to KRA in the background.
+		reason := "VSCU batch submission"
+		if device.DeviceType != "vscu" {
+			reason = "Queued (" + inv.Source + ")"
+		}
+		if err := s.Store.QueueRetry(ctx, s.Store.Pool, inv.ID, now, reason); err != nil {
 			return inv, err
 		}
 		return s.Store.Invoice(ctx, s.Store.Pool, c.ID, inv.ID)
@@ -501,7 +562,11 @@ func (s *Service) submit(ctx context.Context, inv *model.Invoice, d model.Device
 		inv.ReceiptNo, inv.InternalData, inv.ReceiptSignature = res.ReceiptNo, res.InternalData, res.Signature
 		inv.SyncedAt = &now
 		inv.QRCodeData = receipt.QRData(*inv, d)
-		return s.Store.SaveKRAResult(ctx, s.Store.Pool, inv)
+		if err := s.Store.SaveKRAResult(ctx, s.Store.Pool, inv); err != nil {
+			return err
+		}
+		s.emit(ctx, *inv, "invoice.confirmed")
+		return nil
 	}
 	inv.ErrorMessage = res.ErrorMessage
 	if inv.ErrorMessage == "" {
@@ -518,6 +583,7 @@ func (s *Service) submit(ctx context.Context, inv *model.Invoice, d model.Device
 	if err := s.Store.SaveKRAResult(ctx, s.Store.Pool, inv); err != nil {
 		return err
 	}
+	s.emit(ctx, *inv, "invoice.failed")
 	if err := s.Store.NotifyCompany(ctx, inv.CompanyID, "Invoice rejected by KRA",
 		fmt.Sprintf("Invoice %s was not accepted: %s", inv.InvoiceNo, inv.ErrorMessage), "high"); err != nil {
 		s.Log.Warn("notify", "err", err)
@@ -599,6 +665,7 @@ func (s *Service) ProcessRetry(ctx context.Context, job store.RetryJob) error {
 		if err := s.Store.SaveKRAResult(ctx, s.Store.Pool, &inv); err != nil {
 			return err
 		}
+		s.emit(ctx, inv, "invoice.failed")
 		return s.Store.FinishRetry(ctx, s.Store.Pool, job.ID, "failed", nil, inv.ErrorMessage)
 	}
 	// On a retryable error submit moves this (processing) entry back to

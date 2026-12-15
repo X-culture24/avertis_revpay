@@ -115,6 +115,14 @@ class SettingsScreen extends ConsumerWidget {
                 }
               }),
         ]),
+        MenuGroup(title: 'Integrations', children: [
+          MenuRow(icon: Icons.upload_file_rounded, title: 'Import invoices', subtitle: 'Many at once from Excel or CSV',
+              onTap: () => context.push('/settings/import/invoices')),
+          MenuRow(icon: Icons.inventory_2_outlined, title: 'Import items', subtitle: 'Your catalogue from Excel or CSV',
+              onTap: () => context.push('/settings/import/items')),
+          MenuRow(icon: Icons.code_rounded, title: 'Developer API', subtitle: 'Connect your till, ERP or online shop',
+              onTap: () => context.push('/settings/developer')),
+        ]),
         MenuGroup(title: 'Support', children: [
           MenuRow(icon: Icons.support_agent_rounded, title: 'Help & support', subtitle: 'FAQs and contacts',
               onTap: () => context.push('/settings/help')),

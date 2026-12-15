@@ -71,6 +71,30 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     setState(() => index == null ? _lines.add(line) : _lines[index] = line);
   }
 
+  /// Adds several catalogue items at once, each with its quantity.
+  Future<void> _pickMany() async {
+    final picked = await showModalBottomSheet<List<Line>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const _PickItemsSheet(),
+    );
+    if (picked == null || picked.isEmpty) return;
+    setState(() {
+      for (final l in picked) {
+        // The same item again adds to its quantity.
+        final same = _lines.where((x) => x.code.isNotEmpty && x.code == l.code && x.price == l.price).firstOrNull;
+        if (same != null) {
+          same.quantity += l.quantity;
+        } else {
+          _lines.add(l);
+        }
+      }
+    });
+    if (mounted && picked.any((l) => l.price == 0)) toast(context, 'Some items have no price yet: tap them to set it.');
+  }
+
   Future<void> _submit() async {
     if (_lines.isEmpty) {
       toast(context, 'Add at least one item', error: true);
@@ -178,7 +202,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           SectionCard(
             title: 'Items',
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            trailing: TextButton.icon(onPressed: _editLine, icon: const Icon(Icons.add_rounded), label: const Text('Add item')),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'Pick several items',
+                onPressed: _pickMany,
+                icon: const Icon(Icons.playlist_add_rounded),
+              ),
+              TextButton.icon(onPressed: _editLine, icon: const Icon(Icons.add_rounded), label: const Text('Add item')),
+            ]),
             child: _lines.isEmpty
                 ? InkWell(
                     onTap: _editLine,
@@ -189,6 +220,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         CircleIcon(Icons.add_rounded, size: 52, dark: true),
                         SizedBox(height: 10),
                         Text('Add the first item', style: TextStyle(fontWeight: FontWeight.w500)),
+                        SizedBox(height: 2),
+                        Text('or pick several at once with the list icon', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                       ]),
                     ),
                   )
@@ -407,6 +440,148 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Your catalogue with a quantity stepper on each item: tick off a whole
+/// order, then add everything in one go.
+class _PickItemsSheet extends ConsumerStatefulWidget {
+  const _PickItemsSheet();
+
+  @override
+  ConsumerState<_PickItemsSheet> createState() => _PickItemsSheetState();
+}
+
+class _PickItemsSheetState extends ConsumerState<_PickItemsSheet> {
+  final _search = TextEditingController();
+  List<CatalogueItem>? _items;
+  String? _error;
+  final Map<String, (CatalogueItem, double)> _qty = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load([String q = '']) async {
+    try {
+      final r = await ref.read(repoProvider).items(q.trim());
+      if (mounted && _search.text.trim() == q.trim()) {
+        setState(() {
+          _items = r;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.from(e).message);
+    }
+  }
+
+  void _step(CatalogueItem it, double by) => setState(() {
+        final q = ((_qty[it.code]?.$2 ?? 0) + by).clamp(0, 99999).toDouble();
+        q == 0 ? _qty.remove(it.code) : _qty[it.code] = (it, q);
+      });
+
+  int get _totalCents => _qty.values.fold(0, (s, e) => s + _line(e.$1, e.$2).totalCents);
+
+  Line _line(CatalogueItem it, double q) => Line(
+        name: it.name,
+        code: it.code,
+        quantity: q,
+        price: it.price ?? 0,
+        taxType: taxTypes.containsKey(it.taxType) ? it.taxType : 'A',
+        unit: it.unit.isEmpty ? 'PCS' : it.unit,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.85,
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SheetTitle('Pick items', subtitle: 'Set a quantity on each item you sold, then add them all.'),
+            TextField(
+              controller: _search,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Search name or code'),
+              onChanged: _load,
+            ),
+          ]),
+        ),
+        Expanded(
+          child: _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: AppColors.error)))
+              : items == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : items.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text('No items found. Add your catalogue under More → Import items.',
+                                textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, i) {
+                            final it = items[i];
+                            final q = _qty[it.code]?.$2 ?? 0;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(children: [
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(it.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                                    Text('${it.code} · ${it.price == null ? 'no price' : amount(it.price)} · ${taxTypes[it.taxType]?.$1 ?? it.taxType}',
+                                        style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                                  ]),
+                                ),
+                                if (q > 0)
+                                  IconButton(
+                                    tooltip: 'Fewer',
+                                    onPressed: () => _step(it, -1),
+                                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                                  ),
+                                if (q > 0)
+                                  SizedBox(
+                                    width: 32,
+                                    child: Text(qty(q), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                                  ),
+                                IconButton(
+                                  tooltip: 'More',
+                                  onPressed: () => _step(it, 1),
+                                  icon: Icon(q > 0 ? Icons.add_circle_rounded : Icons.add_circle_outline_rounded),
+                                ),
+                              ]),
+                            );
+                          },
+                        ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+            child: FilledButton(
+              onPressed: _qty.isEmpty ? null : () => Navigator.pop(context, [for (final e in _qty.values) _line(e.$1, e.$2)]),
+              child: Text(_qty.isEmpty
+                  ? 'Choose items'
+                  : 'Add ${_qty.length} ${_qty.length == 1 ? 'item' : 'items'} · ${money(_totalCents / 100)}'),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

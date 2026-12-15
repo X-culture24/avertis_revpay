@@ -73,6 +73,8 @@ type Invoice struct {
 	OriginalReceiptNo string          `json:"original_receipt_no"`
 	OriginalInvoiceID *uuid.UUID      `json:"original_invoice_id"` // credit notes: the sale they reverse
 	RefundReason      string          `json:"refund_reason"`       // credit notes: KRA refund reason code
+	ExternalRef       string          `json:"external_ref"`        // the caller's own reference; unique per business
+	Source            string          `json:"source"`              // app | api | import
 	InternalData      string          `json:"internal_data"`
 	ReceiptSignature  string          `json:"receipt_signature"`
 	SyncedAt          *time.Time      `json:"synced_at"`

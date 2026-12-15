@@ -62,7 +62,7 @@ func invoiceView(v model.Invoice) map[string]any {
 		"status": v.Status, "error_message": v.ErrorMessage, "retry_count": v.RetryCount, "qr_code_data": v.QRCodeData,
 		"internal_data": v.InternalData, "receipt_signature": v.ReceiptSignature, "transaction_date": v.TransactionDate,
 		"synced_at": v.SyncedAt, "created_at": v.CreatedAt, "updated_at": v.UpdatedAt, "items": items,
-		"integration_mode": "OSCU"}
+		"integration_mode": "OSCU", "external_ref": v.ExternalRef, "source": v.Source}
 	if v.Device != nil {
 		out["device"] = map[string]any{"id": v.Device.ID, "serial_number": v.Device.SerialNumber,
 			"device_type": v.Device.DeviceType, "status": v.Device.Status}
