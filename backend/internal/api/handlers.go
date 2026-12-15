@@ -12,6 +12,7 @@ import (
 	"github.com/X-culture24/avertis_revpay/backend/internal/receipt"
 	"github.com/X-culture24/avertis_revpay/backend/internal/service"
 	"github.com/X-culture24/avertis_revpay/backend/internal/store"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 )
@@ -350,6 +351,8 @@ type invoiceIn struct {
 	Currency          string          `json:"currency"`
 	IsCopy            bool            `json:"is_copy"`
 	OriginalReceiptNo string          `json:"original_receipt_no"`
+	OriginalInvoiceID *uuid.UUID      `json:"original_invoice_id"`
+	RefundReason      string          `json:"refund_reason"`
 	TransactionDate   *time.Time      `json:"transaction_date"`
 	TotalAmount       flexDecimal     `json:"total_amount"`
 	Items             []invoiceItemIn `json:"items"`
@@ -371,7 +374,8 @@ func (a *API) createInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	n := service.NewInvoice{CustomerName: in.CustomerName, CustomerTIN: in.CustomerTIN, PaymentType: in.PaymentType,
 		ReceiptType: in.ReceiptType, TransactionType: in.TransactionType, Currency: in.Currency, IsCopy: in.IsCopy,
-		OriginalReceiptNo: in.OriginalReceiptNo, TransactionDate: in.TransactionDate}
+		OriginalReceiptNo: in.OriginalReceiptNo, TransactionDate: in.TransactionDate,
+		OriginalInvoiceID: in.OriginalInvoiceID, RefundReason: in.RefundReason}
 	if in.TotalAmount.Set {
 		n.TotalAmount = &in.TotalAmount.Decimal
 	}

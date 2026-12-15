@@ -20,6 +20,7 @@ class InvoiceTile extends StatelessWidget {
     final when = inv.createdAt;
     final time = when == null ? '' : DateFormat('HH:mm').format(when);
     final icon = switch (inv.status) {
+      InvoiceStatus.confirmed when inv.isCreditNote => Icons.undo_rounded,
       InvoiceStatus.confirmed => Icons.north_east_rounded,
       InvoiceStatus.failed => Icons.priority_high_rounded,
       InvoiceStatus.retry => Icons.sync_rounded,
@@ -36,13 +37,13 @@ class InvoiceTile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(inv.customerLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
               const SizedBox(height: 3),
-              Text('${inv.shortNumber} · ${showDay ? '${dayLabel(when)}, ' : ''}$time',
+              Text('${inv.isCreditNote ? 'Credit note ' : ''}${inv.shortNumber} · ${showDay ? '${dayLabel(when)}, ' : ''}$time',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
             ]),
           ),
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(money(inv.total, currency: inv.currency), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(money(inv.isCreditNote ? -inv.total : inv.total, currency: inv.currency), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 4),
             StatusChip(inv.status),
           ]),

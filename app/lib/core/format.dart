@@ -3,7 +3,8 @@ import 'package:intl/intl.dart';
 final _money = NumberFormat('#,##0.00', 'en_US');
 final _compact = NumberFormat.compact(locale: 'en_US');
 
-String money(num? v, {String currency = 'KES'}) => '$currency ${_money.format(v ?? 0)}';
+String money(num? v, {String currency = 'KES'}) =>
+    (v ?? 0) < 0 ? '−$currency ${_money.format(-(v!))}' : '$currency ${_money.format(v ?? 0)}';
 String amount(num? v) => _money.format(v ?? 0);
 String compact(num? v) => _compact.format(v ?? 0);
 

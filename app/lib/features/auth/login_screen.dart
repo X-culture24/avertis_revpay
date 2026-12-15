@@ -76,33 +76,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+      body: SingleChildScrollView(
+        child: Column(children: [
+          Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: heroGradient,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 16, 36),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const AppLogo(size: 48, inverse: true),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Server address',
+                      style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.12)),
+                      icon: const Icon(Icons.dns_outlined, size: 20, color: Colors.white),
+                      onPressed: _server,
+                    ),
+                  ]),
+                  const SizedBox(height: 36),
+                  const Text('Welcome back',
+                      style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700, height: 1.1)),
+                  const SizedBox(height: 8),
+                  const Text('Sign in to issue KRA-compliant invoices with $appName.',
+                      style: TextStyle(color: Colors.white70, fontSize: 15, height: 1.4)),
+                ]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
                 key: _form,
                 child: AutofillGroup(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      const AppLogo(size: 48),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Server address',
-                        style: IconButton.styleFrom(backgroundColor: AppColors.surface),
-                        icon: const Icon(Icons.dns_outlined, size: 20),
-                        onPressed: _server,
-                      ),
-                    ]),
-                    const SizedBox(height: 40),
-                    const Text('Welcome back', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, height: 1.1)),
-                    const SizedBox(height: 8),
-                    const Text('Sign in to issue KRA-compliant invoices with $appName.',
-                        style: TextStyle(color: AppColors.muted, fontSize: 15, height: 1.4)),
-                    const SizedBox(height: 36),
                     TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
@@ -165,7 +179,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ),
-        ),
+        ]),
       ),
     );
   }

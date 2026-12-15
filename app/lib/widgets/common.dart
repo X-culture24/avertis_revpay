@@ -31,20 +31,51 @@ Future<bool> runAction(BuildContext context, Future<Object?> Function() task, {S
   }
 }
 
+/// Asks before an action. [details] are shown as label/value rows so the
+/// person sees exactly what will happen.
 Future<bool> confirm(BuildContext context,
-    {required String title, required String message, String action = 'Confirm', bool destructive = false}) async {
+    {required String title,
+    required String message,
+    String action = 'Confirm',
+    bool destructive = false,
+    List<(String, String)> details = const []}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(title),
-      content: Text(message),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(message, style: const TextStyle(color: AppColors.muted, height: 1.4)),
+        if (details.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [for (final (k, v) in details) InfoRow(k, v)]),
+          ),
+        ],
+      ]),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-        TextButton(
-          onPressed: () => Navigator.pop(c, true),
-          style: destructive ? TextButton.styleFrom(foregroundColor: AppColors.error) : null,
-          child: Text(action),
-        ),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                backgroundColor: destructive ? AppColors.error : null,
+              ),
+              onPressed: () => Navigator.pop(c, true),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(action, maxLines: 1)),
+            ),
+          ),
+        ]),
       ],
     ),
   );
@@ -256,8 +287,8 @@ class CircleIcon extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? AppColors.ink : (color?.withValues(alpha: 0.12) ?? AppColors.surface)),
-        child: Icon(icon, size: size * 0.48, color: dark ? Colors.white : (color ?? AppColors.ink)),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: dark ? AppColors.brand : (color?.withValues(alpha: 0.12) ?? AppColors.surface)),
+        child: Icon(icon, size: size * 0.48, color: dark ? Colors.white : (color ?? AppColors.brand)),
       );
 }
 
@@ -279,6 +310,78 @@ class QuickAction extends StatelessWidget {
             Badge(isLabelVisible: badge > 0, label: Text('$badge'), child: CircleIcon(icon, size: 56)),
             const SizedBox(height: 8),
             Text(label, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+      );
+}
+
+/// Explains sandbox mode and the steps to KRA production approval.
+Future<void> showSandboxInfo(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SheetTitle('You are in sandbox', subtitle: 'Everything works, but against KRA\'s test system.'),
+          for (final (n, t, d) in const [
+            ('1', 'Test here first', 'Issue invoices and credit notes. KRA\'s sandbox answers like the real system, but nothing counts for tax.'),
+            ('2', 'Apply for production', 'Your business applies to KRA for eTIMS production approval of this system (OSCU or VSCU).'),
+            ('3', 'Get your production device', 'KRA issues a device serial for production. Register it under More → KRA devices.'),
+            ('4', 'Go live', 'Revpay switches your account to KRA production. From then on every invoice is a valid tax invoice.'),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                CircleAvatar(radius: 14, backgroundColor: AppColors.ink, child: Text(n, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    const SizedBox(height: 2),
+                    Text(d, style: const TextStyle(color: AppColors.muted, height: 1.4)),
+                  ]),
+                ),
+              ]),
+            ),
+          const SizedBox(height: 6),
+          FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Got it')),
+        ]),
+      ),
+    );
+
+/// A rounded icon with a label under it ("What would you like to do today?"
+/// grid).
+class TileAction extends StatelessWidget {
+  const TileAction({super.key, required this.icon, required this.label, required this.onTap, this.badge = 0});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text('$badge'),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: AppColors.ink, size: 24),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, height: 1.2)),
           ]),
         ),
       );

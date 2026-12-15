@@ -232,7 +232,7 @@ func (a *API) register(w http.ResponseWriter, r *http.Request, in registration) 
 		}
 		c, err = a.Store.CreateCompany(ctx, tx, model.Company{CompanyName: in.CompanyName, TIN: in.TIN,
 			ContactPerson: in.FullName, ContactEmail: in.Email, ContactPhone: in.ContactPhone,
-			BusinessAddress: in.BusinessAddress, BusinessType: in.BusinessType, Status: "pending", IsSandbox: a.MockKRA})
+			BusinessAddress: in.BusinessAddress, BusinessType: in.BusinessType, Status: "pending", IsSandbox: a.kraMode() != "production"})
 		return err
 	})
 	if err != nil {

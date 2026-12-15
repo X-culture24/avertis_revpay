@@ -5,6 +5,7 @@ import '../../core/api.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/result_screen.dart';
 
 final _profileProvider = FutureProvider.autoDispose((ref) => ref.watch(repoProvider).profile());
 
@@ -30,7 +31,7 @@ class ProfileScreen extends ConsumerWidget {
           readOnly: {
             'Email': p.user.email,
             'KRA PIN': p.company.tin,
-            'Status': p.company.status,
+            'Status': p.company.status == 'active' ? 'Active' : (p.company.status == 'pending' ? 'Pending KRA activation' : p.company.status),
             if (p.company.businessType.isNotEmpty) 'Business type': p.company.businessType,
             'Environment': p.company.sandbox ? 'KRA sandbox' : 'KRA production',
           },
@@ -70,16 +71,28 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     super.dispose();
   }
 
+  Map<String, String> get _changes => {
+        for (final e in _c.entries)
+          if (e.value.text.trim() != widget.values[e.key]) e.key: e.value.text.trim(),
+      };
+
+  bool _saved = false;
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final changes = {
-      for (final e in _c.entries)
-        if (e.value.text.trim() != widget.values[e.key]) e.key: e.value.text.trim(),
-    };
+    final changes = _changes;
     if (changes.isEmpty) {
       toast(context, 'Nothing to save');
       return;
     }
+    if (!await confirm(context,
+        title: 'Save changes?',
+        message: 'Your business profile will be updated.',
+        action: 'Save',
+        details: [for (final e in changes.entries) (_labels[e.key] ?? e.key, e.value)])) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _errors = {};
@@ -88,7 +101,18 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       await ref.read(repoProvider).updateProfile(changes);
       await ref.read(sessionProvider.notifier).refreshUser();
       ref.invalidate(_profileProvider);
-      if (mounted) toast(context, 'Profile saved');
+      if (mounted) {
+        _saved = true;
+        showResult(
+          context,
+          ResultArgs(
+            title: 'Profile saved',
+            message: 'Your business details are up to date.',
+            details: [for (final e in changes.entries) (_labels[e.key] ?? e.key, e.value)],
+          ),
+          replace: true,
+        );
+      }
     } catch (e) {
       final err = ApiException.from(e);
       if (mounted) {
@@ -101,7 +125,19 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Form(
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop || _busy) return;
+          final nav = Navigator.of(context);
+          if (_saved || _changes.isEmpty ||
+              await confirm(context,
+                  title: 'Discard changes?', message: 'Your edits have not been saved.', action: 'Discard', destructive: true)) {
+            _saved = true;
+            if (nav.mounted) nav.pop();
+          }
+        },
+        child: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
           SectionCard(
@@ -138,5 +174,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 : const Text('Save changes'),
           ),
         ]),
+      ),
       );
 }

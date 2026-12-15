@@ -20,6 +20,14 @@ class SettingsScreen extends ConsumerWidget {
       helpText: 'Invoices to export',
     );
     if (range == null || !context.mounted) return;
+    if (!await confirm(context,
+        title: 'Export invoices?',
+        message: 'An Excel file of these invoices will be created for you to share.',
+        action: 'Export',
+        details: [('From', dateOnly(range.start)), ('To', dateOnly(range.end))])) {
+      return;
+    }
+    if (!context.mounted) return;
     await runAction(context, () async {
       final file = await ref.read(repoProvider).exportExcel(from: apiDay(range.start), to: apiDay(range.end));
       if (context.mounted) await shareFile(context, file, text: 'Invoices export');
@@ -47,7 +55,7 @@ class SettingsScreen extends ConsumerWidget {
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 32), children: [
         Material(
-          color: AppColors.ink,
+          color: AppColors.brand,
           borderRadius: BorderRadius.circular(24),
           child: InkWell(
             borderRadius: BorderRadius.circular(24),
@@ -58,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
                 CircleAvatar(
                   radius: 28,
                   backgroundColor: Colors.white,
-                  child: Text(user?.initials ?? '?', style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 18)),
+                  child: Text(user?.initials ?? '?', style: const TextStyle(color: AppColors.brand, fontWeight: FontWeight.w700, fontSize: 18)),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -97,7 +105,15 @@ class SettingsScreen extends ConsumerWidget {
           MenuRow(icon: Icons.table_view_rounded, title: 'Export invoices', subtitle: 'Excel file for your accountant',
               onTap: () => _export(context, ref)),
           MenuRow(icon: Icons.cloud_upload_outlined, title: 'Send queued invoices', subtitle: 'For VSCU devices',
-              onTap: () => runAction(context, () => ref.read(repoProvider).vscuSync())),
+              onTap: () async {
+                if (await confirm(context,
+                        title: 'Send queued invoices?',
+                        message: 'Invoices saved on VSCU devices while offline will be sent to KRA now.',
+                        action: 'Send now') &&
+                    context.mounted) {
+                  await runAction(context, () => ref.read(repoProvider).vscuSync());
+                }
+              }),
         ]),
         MenuGroup(title: 'Support', children: [
           MenuRow(icon: Icons.support_agent_rounded, title: 'Help & support', subtitle: 'FAQs and contacts',

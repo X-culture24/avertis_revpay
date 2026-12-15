@@ -24,7 +24,11 @@ class NotificationsScreen extends ConsumerWidget {
         title: const Text('Notifications'),
         actions: [
           ActionsMenu(actions: [
-            MenuAction('Mark all as read', Icons.done_all, () => act(repo.markAllRead)),
+            MenuAction('Mark all as read', Icons.done_all, () async {
+              if (await confirm(context, title: 'Mark all as read?', message: 'All notifications will be marked as read.', action: 'Mark read')) {
+                await act(repo.markAllRead);
+              }
+            }),
             MenuAction('Notification settings', Icons.tune, () => showModalBottomSheet(
                   context: context,
                   showDragHandle: true,

@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../models/models.dart';
 
-/// Black and white, set in Lexend. Status colours are used only for small
-/// signals (chips, icons), never for large areas.
+/// Black and white, set in Lexend. Screens are a light grey, content sits on
+/// white cards, and hero cards are black. Status colours are used only for
+/// small signals (chips, icons), never for large areas.
 abstract final class AppColors {
-  static const ink = Color(0xFF0A0A0A);
-  static const ink2 = Color(0xFF1F1F1F); // raised black (cards on the black hero)
-  static const muted = Color(0xFF7A7A7A);
+  static const ink = Color(0xFF0A0A0A); // text and primary actions
+  static const brand = Color(0xFF0A0A0A); // hero cards, splash
+  static const brand2 = Color(0xFF262626); // lighter end of the hero gradient
+  static const ink2 = Color(0x24FFFFFF); // raised chip on the black hero
+  static const muted = Color(0xFF737373);
   static const faint = Color(0xFFBDBDBD);
-  static const border = Color(0xFFEAEAEA);
-  static const surface = Color(0xFFF4F4F4); // soft grey cards and fields on white
-  static const accent = Color(0xFF0A0A0A);
+  static const border = Color(0xFFE6E6E6);
+  static const background = Color(0xFFF5F5F5); // screen background
+  static const surface = Color(0xFFF2F2F2); // soft fills inside white cards
+  static const accent = ink;
   static const success = Color(0xFF1E9E55);
   static const warning = Color(0xFFE08A00);
   static const error = Color(0xFFD93025);
@@ -26,9 +30,28 @@ abstract final class AppColors {
 
 const font = 'Lexend';
 
+/// The navy gradient behind hero cards and headers.
+const heroGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [AppColors.brand, AppColors.brand2],
+);
+
+BoxDecoration heroDecoration({double radius = 24}) =>
+    BoxDecoration(gradient: heroGradient, borderRadius: BorderRadius.circular(radius), boxShadow: const [
+      BoxShadow(color: Color(0x26000000), blurRadius: 18, offset: Offset(0, 8)),
+    ]);
+
+/// A white card with a hairline border, as used for every content block.
+BoxDecoration cardDecoration({double radius = 18}) => BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: AppColors.border),
+    );
+
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: AppColors.ink).copyWith(
-    primary: AppColors.ink,
+  final scheme = ColorScheme.fromSeed(seedColor: AppColors.brand).copyWith(
+    primary: AppColors.brand,
     onPrimary: Colors.white,
     secondary: AppColors.ink,
     onSecondary: Colors.white,
@@ -37,23 +60,23 @@ ThemeData buildTheme() {
     onSurface: AppColors.ink,
     onSurfaceVariant: AppColors.muted,
     surfaceContainerLowest: Colors.white,
-    surfaceContainerLow: AppColors.surface,
-    surfaceContainer: AppColors.surface,
+    surfaceContainerLow: Colors.white,
+    surfaceContainer: Colors.white,
     surfaceContainerHigh: Colors.white,
     surfaceContainerHighest: AppColors.surface,
     outline: AppColors.faint,
     outlineVariant: AppColors.border,
     surfaceTint: Colors.transparent,
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: font, scaffoldBackgroundColor: Colors.white);
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: font, scaffoldBackgroundColor: AppColors.background);
   final text = base.textTheme.apply(bodyColor: AppColors.ink, displayColor: AppColors.ink, fontFamily: font);
-  final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(30));
-  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none);
+  final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border));
 
   return base.copyWith(
     textTheme: text,
     appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       foregroundColor: AppColors.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -61,18 +84,18 @@ ThemeData buildTheme() {
       titleTextStyle: TextStyle(fontFamily: font, fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.ink),
     ),
     cardTheme: CardThemeData(
-      color: AppColors.surface,
+      color: Colors.white,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: AppColors.surface,
+      fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: field,
       enabledBorder: field,
-      focusedBorder: field.copyWith(borderSide: const BorderSide(color: AppColors.ink, width: 1.4)),
+      focusedBorder: field.copyWith(borderSide: const BorderSide(color: AppColors.ink, width: 1.6)),
       errorBorder: field.copyWith(borderSide: const BorderSide(color: AppColors.error)),
       focusedErrorBorder: field.copyWith(borderSide: const BorderSide(color: AppColors.error, width: 1.4)),
       labelStyle: const TextStyle(color: AppColors.muted),
@@ -93,8 +116,8 @@ ThemeData buildTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
-        foregroundColor: AppColors.ink,
-        side: const BorderSide(color: AppColors.ink, width: 1.2),
+        foregroundColor: AppColors.brand,
+        side: const BorderSide(color: AppColors.brand, width: 1.2),
         shape: pill,
         textStyle: const TextStyle(fontFamily: font, fontSize: 15, fontWeight: FontWeight.w600),
       ),
@@ -112,16 +135,16 @@ ThemeData buildTheme() {
       shape: CircleBorder(),
     ),
     chipTheme: base.chipTheme.copyWith(
-      backgroundColor: AppColors.surface,
-      selectedColor: AppColors.ink,
-      side: BorderSide.none,
+      backgroundColor: Colors.white,
+      selectedColor: AppColors.brand,
+      side: const BorderSide(color: AppColors.border),
       labelStyle: const TextStyle(fontFamily: font, fontWeight: FontWeight.w500, color: AppColors.ink),
-      shape: pill,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
-        selectedBackgroundColor: AppColors.ink,
+        selectedBackgroundColor: AppColors.brand,
         selectedForegroundColor: Colors.white,
         foregroundColor: AppColors.ink,
         side: const BorderSide(color: AppColors.border),
@@ -136,7 +159,7 @@ ThemeData buildTheme() {
     progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.ink),
     dividerTheme: const DividerThemeData(color: AppColors.border, space: 1, thickness: 1),
     listTileTheme: const ListTileThemeData(
-      iconColor: AppColors.ink,
+      iconColor: AppColors.brand,
       titleTextStyle: TextStyle(fontFamily: font, fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.ink),
       subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 13, color: AppColors.muted),
     ),
@@ -158,7 +181,7 @@ ThemeData buildTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: AppColors.ink,
+      backgroundColor: AppColors.brand,
       contentTextStyle: const TextStyle(fontFamily: font, color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),

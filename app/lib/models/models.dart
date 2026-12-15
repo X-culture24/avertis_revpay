@@ -111,6 +111,14 @@ class Invoice {
       ((j['items'] as List?) ?? const []).map((e) => InvoiceItem((e as Map).cast<String, dynamic>())).toList();
   bool get canResync => status == InvoiceStatus.failed || status == InvoiceStatus.retry || status == InvoiceStatus.pending;
 
+  /// A credit note (KRA receipt type R) reverses all or part of a sale.
+  bool get isCreditNote => j['is_credit_note'] == true || transactionType == 'refund';
+  String get originalInvoiceId => _s(j['original_invoice_id']);
+  String get originalNumber => _s(j['original_receipt_no']);
+  String get refundReason => _s(j['refund_reason']);
+  bool get canCredit => status == InvoiceStatus.confirmed && !isCreditNote;
+  String get kind => isCreditNote ? 'Credit note' : 'Invoice';
+
   /// The short end of the invoice number (SERIAL-DATE-NNNNNN), for lists.
   String get shortNumber {
     final parts = number.split('-');
@@ -155,6 +163,23 @@ const paymentTypes = <String, String>{
   'CARD': 'Card',
   'BANK': 'Bank transfer',
   'CREDIT': 'Credit sale',
+};
+
+/// KRA eTIMS refund reason codes, for credit notes.
+const refundReasons = <String, String>{
+  '06': 'Goods returned (refund)',
+  '09': 'Wrong amount or price',
+  '10': 'Wrong quantity',
+  '11': 'Wrong item',
+  '03': 'Damaged',
+  '07': 'Wrong customer PIN',
+  '08': 'Wrong customer name',
+  '12': 'Wrong tax type',
+  '01': 'Missing quantity',
+  '02': 'Missing item',
+  '04': 'Wasted',
+  '05': 'Raw material shortage',
+  '13': 'Other',
 };
 
 const units = <String>['PCS', 'KG', 'LTR', 'MTR', 'BOX', 'PACK'];

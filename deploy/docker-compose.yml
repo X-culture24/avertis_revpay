@@ -28,7 +28,8 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${REVPAY_PORT:-8095}:8000"
+      # REVPAY_BIND=0.0.0.0 in .env exposes the API on the server's public IP
+      - "${REVPAY_BIND:-127.0.0.1}:${REVPAY_PORT:-8095}:8000"
 
 volumes:
   pgdata:

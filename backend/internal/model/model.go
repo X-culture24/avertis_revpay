@@ -71,6 +71,8 @@ type Invoice struct {
 	QRCodeData        string          `json:"qr_code_data"`
 	IsCopy            bool            `json:"is_copy"`
 	OriginalReceiptNo string          `json:"original_receipt_no"`
+	OriginalInvoiceID *uuid.UUID      `json:"original_invoice_id"` // credit notes: the sale they reverse
+	RefundReason      string          `json:"refund_reason"`       // credit notes: KRA refund reason code
 	InternalData      string          `json:"internal_data"`
 	ReceiptSignature  string          `json:"receipt_signature"`
 	SyncedAt          *time.Time      `json:"synced_at"`

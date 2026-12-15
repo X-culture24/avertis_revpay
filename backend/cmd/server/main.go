@@ -74,7 +74,7 @@ func run(log *slog.Logger, migrateOnly, runWorker bool) error {
 	if cfg.Debug {
 		svc.MaxOfflineHours = 0 // as the Django app skipped the 24-hour rule in DEBUG
 	}
-	a := &api.API{Store: st, Service: svc, Log: log, Version: version, MockKRA: cfg.KRAUseMock, CORSOrigins: cfg.CORSOrigins,
+	a := &api.API{Store: st, Service: svc, Log: log, Version: version, MockKRA: cfg.KRAUseMock, KRAEnv: cfg.KRAEnvironment, CORSOrigins: cfg.CORSOrigins,
 		Tokens: &auth.Issuer{DB: pool, Key: []byte(cfg.SecretKey), AccessTTL: cfg.AccessTTL, RefreshTTL: cfg.RefreshTTL}}
 
 	if runWorker {

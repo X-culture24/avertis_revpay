@@ -6,9 +6,12 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/invoices/create_invoice_screen.dart';
+import '../features/invoices/credit_note_screen.dart';
 import '../features/invoices/invoice_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/invoices/receipt_screen.dart';
+import '../features/onboarding/onboarding_screen.dart';
+import '../features/onboarding/splash_screen.dart';
 import '../features/reports/reports_screen.dart';
 import '../features/settings/devices_screen.dart';
 import '../features/settings/help_screen.dart';
@@ -16,7 +19,7 @@ import '../features/settings/notifications_screen.dart';
 import '../features/settings/profile_screen.dart';
 import '../features/settings/settings_screen.dart';
 
-import '../widgets/logo.dart';
+import '../widgets/result_screen.dart';
 import 'providers.dart';
 import 'theme.dart';
 
@@ -24,6 +27,7 @@ import 'theme.dart';
 class _SessionListenable extends ChangeNotifier {
   _SessionListenable(Ref ref) {
     ref.listen(sessionProvider, (_, _) => notifyListeners());
+    ref.listen(splashDoneProvider, (_, _) => notifyListeners());
   }
 }
 
@@ -35,15 +39,21 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
       final loc = state.matchedLocation;
-      final public = loc == '/login' || loc == '/register';
+      final public = loc == '/login' || loc == '/register' || loc == '/welcome';
+      if (!ref.read(splashDoneProvider)) return loc == '/splash' ? null : '/splash';
       if (session.isLoading && !session.hasValue) return loc == '/splash' ? null : '/splash';
       final signedIn = session.value != null;
-      if (!signedIn) return public ? null : '/login';
+      if (!signedIn) {
+        final onboarded = ref.read(prefsProvider).getBool(onboardedKey) ?? false;
+        if (!onboarded) return loc == '/welcome' ? null : '/welcome';
+        return public ? null : '/login';
+      }
       if (public || loc == '/splash') return '/';
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, _) => const _Splash()),
+      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/welcome', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       StatefulShellRoute.indexedStack(
@@ -57,34 +67,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/invoices/new', builder: (_, _) => const CreateInvoiceScreen()),
       GoRoute(path: '/invoices/:id', builder: (_, s) => InvoiceScreen(id: s.pathParameters['id']!)),
+      GoRoute(path: '/invoices/:id/credit', builder: (_, s) => CreditNoteScreen(saleId: s.pathParameters['id']!)),
       GoRoute(path: '/invoices/:id/receipt', builder: (_, s) => ReceiptScreen(id: s.pathParameters['id']!)),
       GoRoute(path: '/settings/profile', builder: (_, _) => const ProfileScreen()),
       GoRoute(path: '/settings/devices', builder: (_, _) => const DevicesScreen()),
       GoRoute(path: '/settings/notifications', builder: (_, _) => const NotificationsScreen()),
       GoRoute(path: '/settings/help', builder: (_, _) => const HelpScreen()),
+      GoRoute(path: '/result', builder: (_, s) => ResultScreen(args: s.extra as ResultArgs)),
     ],
   );
 });
-
-class _Splash extends StatelessWidget {
-  const _Splash();
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        backgroundColor: AppColors.ink,
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            AppLogo(size: 72, inverse: true),
-            SizedBox(height: 18),
-            Text('Revpay Connect', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
-            SizedBox(height: 6),
-            Text('KRA eTIMS invoicing', style: TextStyle(color: Colors.white60)),
-            SizedBox(height: 36),
-            SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)),
-          ]),
-        ),
-      );
-}
 
 class _Shell extends StatelessWidget {
   const _Shell({required this.shell});
@@ -103,10 +95,10 @@ class _Shell extends StatelessWidget {
             button: true,
             label: label,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(on ? selected : icon, color: on ? AppColors.ink : AppColors.faint, size: 25),
+              Icon(on ? selected : icon, color: on ? AppColors.brand : AppColors.faint, size: 25),
               const SizedBox(height: 3),
               Text(label,
-                  style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? AppColors.ink : AppColors.muted)),
+                  style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? AppColors.brand : AppColors.muted)),
             ]),
           ),
         ),

@@ -213,6 +213,10 @@ type NewInvoice struct {
 	IsCopy            bool
 	OriginalReceiptNo string
 	TransactionDate   *time.Time
+	// Credit notes (TransactionType "refund"): the approved sale they
+	// reverse and KRA's refund reason code (see RefundReasons).
+	OriginalInvoiceID *uuid.UUID
+	RefundReason      string
 	// TotalAmount, when given, must equal the items plus tax (to the cent).
 	TotalAmount *decimal.Decimal
 	Items       []NewItem
@@ -233,6 +237,13 @@ var (
 	transactionTypes = map[string]bool{"sale": true, "refund": true}
 )
 
+// RefundReasons are KRA eTIMS refund reason codes for credit notes.
+var RefundReasons = map[string]string{
+	"01": "Missing quantity", "02": "Missing item", "03": "Damaged", "04": "Wasted", "05": "Raw material shortage",
+	"06": "Refund", "07": "Wrong customer PIN", "08": "Wrong customer name", "09": "Wrong amount or price",
+	"10": "Wrong quantity", "11": "Wrong item", "12": "Wrong tax type", "13": "Other",
+}
+
 // buildInvoice validates the request and works out line and invoice totals.
 // Tax rates come from the tax type, never from the client.
 func buildInvoice(in NewInvoice) (model.Invoice, error) {
@@ -241,6 +252,7 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 		PaymentType: strings.ToUpper(strings.TrimSpace(in.PaymentType)), ReceiptType: strings.ToLower(strings.TrimSpace(in.ReceiptType)),
 		TransactionType: strings.ToLower(strings.TrimSpace(in.TransactionType)), Currency: strings.ToUpper(strings.TrimSpace(in.Currency)),
 		IsCopy: in.IsCopy, OriginalReceiptNo: strings.TrimSpace(in.OriginalReceiptNo),
+		OriginalInvoiceID: in.OriginalInvoiceID, RefundReason: strings.TrimSpace(in.RefundReason),
 	}
 	if inv.PaymentType == "" {
 		inv.PaymentType = "CASH"
@@ -277,8 +289,20 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 	if inv.IsCopy && inv.OriginalReceiptNo == "" {
 		fields["original_receipt_no"] = "Copy receipts must reference the original receipt number"
 	}
-	if !inv.IsCopy && inv.OriginalReceiptNo != "" {
+	refund := inv.TransactionType == "refund"
+	if !inv.IsCopy && !refund && inv.OriginalReceiptNo != "" {
 		fields["original_receipt_no"] = "Only copy receipts may have an original receipt number"
+	}
+	if refund {
+		inv.OriginalReceiptNo = "" // set from the original invoice
+		if inv.OriginalInvoiceID == nil {
+			fields["original_invoice_id"] = "A credit note must name the invoice it reverses"
+		}
+		if _, ok := RefundReasons[inv.RefundReason]; !ok {
+			fields["refund_reason"] = "Choose a KRA refund reason"
+		}
+	} else if inv.OriginalInvoiceID != nil || inv.RefundReason != "" {
+		fields["transaction_type"] = "Only credit notes (refund) may reference an invoice or a refund reason"
 	}
 	if len(in.Items) == 0 {
 		fields["items"] = "Invoice must contain at least one item"
@@ -342,6 +366,43 @@ func buildInvoice(in NewInvoice) (model.Invoice, error) {
 // CreateInvoice checks the device rules, saves the invoice with a
 // new invoice number and, for OSCU devices, sends it to KRA straight away.
 // A send that fails for a retryable reason goes in the retry queue.
+// checkCredit validates a credit note against the sale it reverses: the sale
+// must belong to the company, be approved by KRA and not itself be a credit
+// note, and all credit notes together may not exceed its total. It copies
+// the sale's number and customer onto the credit note.
+func (s *Service) checkCredit(ctx context.Context, tx pgx.Tx, c model.Company, inv *model.Invoice) (*Problem, error) {
+	sale, err := s.Store.Invoice(ctx, tx, c.ID, *inv.OriginalInvoiceID)
+	if errors.Is(err, store.ErrNotFound) {
+		return &Problem{Status: 400, Message: "The invoice to credit was not found.", Fields: map[string]string{"original_invoice_id": "Not found"}}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if sale.TransactionType == "refund" {
+		return &Problem{Status: 400, Message: "A credit note cannot itself be credited.", Code: "invalid"}, nil
+	}
+	if sale.Status != "confirmed" {
+		return &Problem{Status: 400, Message: "Only invoices approved by KRA can be credited.", Code: "invalid"}, nil
+	}
+	credited, err := s.Store.CreditedTotal(ctx, tx, sale.ID)
+	if err != nil {
+		return nil, err
+	}
+	if left := sale.TotalAmount.Sub(credited); inv.TotalAmount.GreaterThan(left) {
+		return &Problem{Status: 400, Code: "invalid",
+			Message: fmt.Sprintf("A credit note cannot exceed what is left to credit on %s: %s %s.", sale.InvoiceNo, sale.Currency, left.StringFixed(2))}, nil
+	}
+	inv.OriginalReceiptNo = sale.InvoiceNo
+	if inv.CustomerName == "" {
+		inv.CustomerName = sale.CustomerName
+	}
+	if inv.CustomerTIN == "" {
+		inv.CustomerTIN = sale.CustomerTIN
+	}
+	inv.PaymentType = sale.PaymentType
+	return nil, nil
+}
+
 func (s *Service) CreateInvoice(ctx context.Context, c model.Company, in NewInvoice) (model.Invoice, error) {
 	inv, err := buildInvoice(in)
 	if err != nil {
@@ -364,6 +425,14 @@ func (s *Service) CreateInvoice(ctx context.Context, c model.Company, in NewInvo
 		inv.InvoiceNo, err = s.Store.NextInvoiceNo(ctx, tx, device, now)
 		if err != nil {
 			return err
+		}
+		if inv.TransactionType == "refund" {
+			if p, err := s.checkCredit(ctx, tx, c, &inv); p != nil || err != nil {
+				if p != nil {
+					return p
+				}
+				return err
+			}
 		}
 		inv.DeviceID, inv.CompanyID, inv.TIN = device.ID, c.ID, c.TIN
 		inv.TransactionDate = now

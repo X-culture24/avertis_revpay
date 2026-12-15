@@ -22,10 +22,14 @@ func userView(u store.User, c *model.Company) map[string]any {
 	return v
 }
 
+// productionKRA is set by Router: until the server talks to KRA production,
+// every business is shown as sandbox, whatever was stored when it registered.
+var productionKRA bool
+
 func companyView(c model.Company) map[string]any {
 	return map[string]any{"id": c.ID, "company_name": c.CompanyName, "tin": c.TIN, "contact_person": c.ContactPerson,
 		"contact_email": c.ContactEmail, "contact_phone": c.ContactPhone, "business_address": c.BusinessAddress,
-		"business_type": c.BusinessType, "status": c.Status, "is_sandbox": c.IsSandbox, "onboarding_date": c.OnboardingDate}
+		"business_type": c.BusinessType, "status": c.Status, "is_sandbox": c.IsSandbox || !productionKRA, "onboarding_date": c.OnboardingDate}
 }
 
 func deviceView(d model.Device) map[string]any {
@@ -54,6 +58,7 @@ func invoiceView(v model.Invoice) map[string]any {
 		"customer_name": v.CustomerName, "customer_tin": v.CustomerTIN, "total_amount": money(v.TotalAmount),
 		"tax_amount": money(v.TaxAmount), "currency": v.Currency, "payment_type": v.PaymentType, "receipt_type": v.ReceiptType,
 		"transaction_type": v.TransactionType, "is_copy": v.IsCopy, "original_receipt_no": v.OriginalReceiptNo,
+		"is_credit_note": v.TransactionType == "refund", "original_invoice_id": v.OriginalInvoiceID, "refund_reason": v.RefundReason,
 		"status": v.Status, "error_message": v.ErrorMessage, "retry_count": v.RetryCount, "qr_code_data": v.QRCodeData,
 		"internal_data": v.InternalData, "receipt_signature": v.ReceiptSignature, "transaction_date": v.TransactionDate,
 		"synced_at": v.SyncedAt, "created_at": v.CreatedAt, "updated_at": v.UpdatedAt, "items": items,

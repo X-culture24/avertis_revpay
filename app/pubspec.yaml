@@ -1,7 +1,7 @@
 name: revpay_connect
 description: "Revpay Connect: KRA eTIMS invoicing."
 publish_to: 'none'
-version: 2.0.0+1
+version: 2.4.0+5
 
 environment:
   sdk: ^3.13.5
@@ -27,6 +27,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/
+    - assets/onboarding/
   fonts:
     - family: Lexend
       fonts:

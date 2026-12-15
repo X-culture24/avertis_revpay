@@ -1,0 +1,227 @@
+// Renders the README screenshots without a phone or emulator.
+//
+//   cd app && flutter test screenshots --update-goldens
+//
+// The screens are drawn by the real app widgets, fed with fixtures.json (the
+// responses of a local API in mock-KRA mode with a demo business). The PNGs
+// are written to ../docs/screenshots/.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:revpay_connect/core/api.dart';
+import 'package:revpay_connect/core/format.dart';
+import 'package:revpay_connect/core/providers.dart';
+import 'package:revpay_connect/features/onboarding/splash_screen.dart';
+import 'package:revpay_connect/core/router.dart';
+import 'package:revpay_connect/core/theme.dart';
+import 'package:revpay_connect/features/auth/register_screen.dart';
+import 'package:revpay_connect/features/onboarding/onboarding_screen.dart';
+import 'package:revpay_connect/main.dart';
+import 'package:revpay_connect/widgets/common.dart';
+import 'package:revpay_connect/widgets/result_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final Map<String, dynamic> fixtures =
+    (jsonDecode(File('screenshots/fixtures.json').readAsStringSync()) as Map).cast<String, dynamic>();
+
+class _Tokens implements TokenStore {
+  _Tokens(this.signedIn);
+  final bool signedIn;
+  @override
+  Future<Tokens?> read() async => signedIn ? const Tokens('a', 'r') : null;
+  @override
+  Future<void> write(Tokens tokens) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+/// Answers every request from fixtures.json.
+class _FixtureApi extends ApiClient {
+  _FixtureApi(TokenStore t) : super(baseUrl: 'http://fixture', tokens: t);
+
+  @override
+  Future<Map<String, dynamic>> send(String method, String path,
+      {Object? body, Map<String, dynamic>? query, bool auth = true}) async {
+    final key = RegExp(r'^/invoices/[0-9a-f-]{36}/$').hasMatch(path) ? '/invoices/ID/' : path;
+    final v = fixtures[key];
+    if (v == null) throw ApiException('No fixture for $path');
+    return (v as Map).cast<String, dynamic>();
+  }
+}
+
+Future<void> _loadFonts() async {
+  final lexend = FontLoader('Lexend');
+  for (final w in ['Light', 'Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+    lexend.addFont(rootBundle.load('assets/fonts/Lexend-$w.ttf'));
+  }
+  await lexend.load();
+  final exe = Platform.resolvedExecutable; // …/flutter/bin/cache/artifacts/engine/<os>/flutter_tester
+  final sdk = exe.substring(0, exe.indexOf('/bin/cache/'));
+  final icons = File('$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  final loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+  await loader.load();
+}
+
+Future<ProviderContainer> _app(WidgetTester tester, {bool signedIn = true}) async {
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  tester.view.physicalSize = const Size(1170, 2532); // 390 × 844 at 3×
+  tester.view.devicePixelRatio = 3;
+  final tokens = _Tokens(signedIn);
+  final container = ProviderContainer(overrides: [
+    prefsProvider.overrideWithValue(prefs), splashDurationProvider.overrideWithValue(Duration.zero),
+    tokenStoreProvider.overrideWithValue(tokens),
+    apiProvider.overrideWithValue(_FixtureApi(tokens)),
+  ]);
+  await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const RevpayApp()));
+  await tester.pumpAndSettle();
+  return container;
+}
+
+Future<void> _shot(WidgetTester tester, String name) async {
+  await tester.pumpAndSettle();
+  await expectLater(find.byType(RevpayApp), matchesGoldenFile('../../docs/screenshots/$name.png'));
+}
+
+/// Shows [child] alone (no router), with its photos decoded first.
+Future<void> _alone(WidgetTester tester, Widget child) async {
+  SharedPreferences.setMockInitialValues({}); // ignore: invalid_use_of_visible_for_testing_member
+  final prefs = await SharedPreferences.getInstance();
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  await tester.pumpWidget(ProviderScope(
+    overrides: [prefsProvider.overrideWithValue(prefs), splashDurationProvider.overrideWithValue(Duration.zero)],
+    child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: child),
+  ));
+  await tester.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      await precacheImage((e.widget as Image).image, e);
+    }
+  });
+  await tester.pumpAndSettle();
+}
+
+Future<void> _shotOf(WidgetTester tester, String name) async {
+  await tester.pumpAndSettle();
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('../../docs/screenshots/$name.png'));
+}
+
+void main() {
+  setUpAll(_loadFonts);
+
+  testWidgets('splash', (tester) async {
+    await _alone(tester, const SplashScreen(animate: false));
+    await _shotOf(tester, '00-splash');
+  });
+
+  for (var i = 0; i < 3; i++) {
+    testWidgets('onboarding ${i + 1}', (tester) async {
+      await _alone(tester, OnboardingScreen(initialPage: i));
+      await _shotOf(tester, '0${i + 1}-onboarding');
+    });
+  }
+
+  testWidgets('register: you', (tester) async {
+    await _alone(tester, const RegisterScreen());
+    await tester.enterText(find.byType(TextFormField).at(0), 'Jane Wanjiru');
+    await tester.enterText(find.byType(TextFormField).at(1), 'jane@mamamboga.co.ke');
+    await tester.enterText(find.byType(TextFormField).at(2), '0712 345 678');
+    await tester.enterText(find.byType(TextFormField).at(3), 'Mboga2026!x');
+    await _shotOf(tester, '04-register-you');
+  });
+
+  testWidgets('register: business', (tester) async {
+    await _alone(tester, const RegisterScreen());
+    await tester.enterText(find.byType(TextFormField).at(0), 'Jane Wanjiru');
+    await tester.enterText(find.byType(TextFormField).at(1), 'jane@mamamboga.co.ke');
+    await tester.enterText(find.byType(TextFormField).at(2), '0712 345 678');
+    await tester.enterText(find.byType(TextFormField).at(3), 'Mboga2026!x');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Mama Mboga Supplies Ltd');
+    await tester.enterText(find.byType(TextFormField).at(1), 'p051234567x');
+    await tester.enterText(find.byType(TextFormField).at(2), 'Moi Avenue, Eldoret');
+    await tester.tap(find.text('Retail shop'));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _shotOf(tester, '05-register-business');
+  });
+
+  testWidgets('sign in', (tester) async {
+    await _app(tester, signedIn: false);
+    await _shot(tester, '06-sign-in');
+  });
+
+  testWidgets('home', (tester) async {
+    await _app(tester);
+    await _shot(tester, '07-home');
+  });
+
+  testWidgets('invoices', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).go('/invoices');
+    await _shot(tester, '08-invoices');
+  });
+
+  testWidgets('invoice', (tester) async {
+    final c = await _app(tester);
+    final id = ((fixtures['/invoices/ID/'] as Map)['data'] as Map)['id'];
+    c.read(routerProvider).push('/invoices/$id');
+    await _shot(tester, '09-invoice');
+  });
+
+  testWidgets('success', (tester) async {
+    final c = await _app(tester);
+    final inv = (fixtures['/invoices/ID/'] as Map)['data'] as Map;
+    c.read(routerProvider).push('/result',
+        extra: ResultArgs(
+          title: 'Invoice approved',
+          message: 'KRA approved your invoice. The receipt is ready to share.',
+          details: [
+            ('Customer', '${inv['customer_name']}'),
+            ('Amount', money(toDouble(inv['total_amount']))),
+            ('KRA receipt', '${inv['receipt_no'] ?? ''}'),
+            ('Invoice no.', '#000004'),
+          ],
+          primaryLabel: 'View invoice',
+          primaryLocation: '/invoices/${inv['id']}',
+        ));
+    await _shot(tester, '11-success');
+  });
+
+  testWidgets('confirm', (tester) async {
+    await _app(tester);
+    final ctx = tester.element(find.byType(Scaffold).first);
+    confirm(ctx,
+        title: 'Issue this invoice?',
+        message: 'It will be sent to KRA straight away. An issued invoice cannot be edited.',
+        action: 'Issue',
+        details: const [('Customer', 'Chebet Cafe'), ('Items', '2'), ('Paid by', 'Card'), ('Total', 'KES 4,881.60')]);
+    await _shot(tester, '10-confirm');
+  });
+
+  testWidgets('credit note', (tester) async {
+    final c = await _app(tester);
+    final id = ((fixtures['/invoices/ID/'] as Map)['data'] as Map)['id'];
+    c.read(routerProvider).push('/invoices/$id/credit');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Goods returned (refund)'));
+    await _shot(tester, '14-credit-note');
+  });
+
+  testWidgets('reports', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).go('/reports');
+    await _shot(tester, '12-reports');
+  });
+
+  testWidgets('more', (tester) async {
+    final c = await _app(tester);
+    c.read(routerProvider).go('/settings');
+    await _shot(tester, '13-more');
+  });
+}

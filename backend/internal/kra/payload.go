@@ -40,16 +40,22 @@ func SalesPayload(inv model.Invoice, d model.Device) map[string]any {
 		totTaxable = totTaxable.Add(it.TotalPrice)
 		totTax = totTax.Add(it.TaxAmount)
 	}
+	// Credit notes are receipt type R and point at the sale they reverse.
+	rcptTy, orgInvcNo, rfdDt, rfdRsn := "S", any(0), any(nil), any(nil)
+	if inv.TransactionType == "refund" {
+		rcptTy, orgInvcNo = "R", inv.OriginalReceiptNo
+		rfdDt, rfdRsn = inv.TransactionDate.Format("20060102150405"), inv.RefundReason
+	}
 	pay := paymentCodes[inv.PaymentType]
 	if pay == "" {
 		pay = "01"
 	}
 	return map[string]any{"trnsSalesSaveWrReq": map[string]any{
-		"tin": d.TIN, "bhfId": d.BhfID, "invcNo": inv.InvoiceNo, "orgInvcNo": 0,
+		"tin": d.TIN, "bhfId": d.BhfID, "invcNo": inv.InvoiceNo, "orgInvcNo": orgInvcNo,
 		"custTin": inv.CustomerTIN, "custNm": inv.CustomerName,
-		"salesTyCd": "N", "rcptTyCd": "S", "pmtTyCd": pay, "salesSttsCd": "02",
+		"salesTyCd": "N", "rcptTyCd": rcptTy, "pmtTyCd": pay, "salesSttsCd": "02",
 		"cfmDt": inv.TransactionDate.Format("20060102150405"), "salesDt": inv.TransactionDate.Format("20060102"),
-		"stockRlsDt": nil, "cnclReqDt": nil, "cnclDt": nil, "rfdDt": nil, "rfdRsnCd": nil,
+		"stockRlsDt": nil, "cnclReqDt": nil, "cnclDt": nil, "rfdDt": rfdDt, "rfdRsnCd": rfdRsn,
 		"totItemCnt": len(inv.Items),
 		"taxblAmtA":  f(taxable["A"]), "taxblAmtB": f(taxable["B"]), "taxblAmtC": f(taxable["C"]), "taxblAmtD": f(taxable["D"]),
 		"taxRtA": 16.0, "taxRtB": 8.0, "taxRtC": 0.0, "taxRtD": 0.0,

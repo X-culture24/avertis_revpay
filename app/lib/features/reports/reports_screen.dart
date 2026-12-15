@@ -39,6 +39,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   Future<void> _export() async {
     final s = ref.read(_summaryProvider(_q)).value;
+    final from = parseDate(s?['from']), to = parseDate(s?['to']);
+    if (!await confirm(context,
+        title: 'Export this report?',
+        message: 'An Excel file of the invoices in this period will be created for you to share.',
+        action: 'Export',
+        details: [('From', dateOnly(from)), ('To', dateOnly(to))])) {
+      return;
+    }
+    if (!mounted) return;
     await runAction(context, () async {
       final file = await ref.read(repoProvider).exportExcel(from: s?['from'] as String?, to: s?['to'] as String?);
       if (mounted) await shareFile(context, file, text: 'Invoices report');
@@ -135,7 +144,7 @@ class _Report extends StatelessWidget {
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
       Container(
         padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(24)),
+        decoration: heroDecoration(),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(from == to ? dateOnly(from) : '${dateOnly(from)} – ${dateOnly(to)}',
               style: const TextStyle(color: Colors.white60, fontSize: 13)),
@@ -245,11 +254,18 @@ class _Bars extends StatelessWidget {
                 message: '${label.format(d)}: ${money(v)}',
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: points.length > 20 ? 0.5 : 2),
-                  child: Container(
-                    height: top == 0 ? 2 : math.max(2, 140 * v / top),
-                    decoration: BoxDecoration(
-                      color: v == top && v > 0 ? AppColors.ink : AppColors.faint,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 36),
+                      child: Container(
+                        width: double.infinity,
+                        height: top == 0 ? 2 : math.max(2, 140 * v / top),
+                        decoration: BoxDecoration(
+                          color: v == top && v > 0 ? AppColors.ink : AppColors.faint,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -296,7 +312,7 @@ class _Breakdown extends StatelessWidget {
                 value: total == 0 ? 0 : toDouble(r['amount']) / total,
                 minHeight: 6,
                 color: AppColors.ink,
-                backgroundColor: Colors.white,
+                backgroundColor: AppColors.surface,
               ),
             ),
             const SizedBox(height: 2),

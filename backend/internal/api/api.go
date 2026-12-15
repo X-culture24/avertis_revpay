@@ -30,9 +30,22 @@ type API struct {
 	CORSOrigins []string
 	Version     string
 	MockKRA     bool
+	KRAEnv      string // "sandbox" or "production" (ignored when MockKRA)
+}
+
+// kraMode is what clients are told: mock, sandbox or production.
+func (a *API) kraMode() string {
+	switch {
+	case a.MockKRA:
+		return "mock"
+	case a.KRAEnv == "production":
+		return "production"
+	}
+	return "sandbox"
 }
 
 func (a *API) Router() http.Handler {
+	productionKRA = a.kraMode() == "production"
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP, middleware.RequestID, middleware.Recoverer, a.logRequests)
 	r.Use(middleware.Timeout(60 * time.Second))
@@ -119,7 +132,7 @@ func (a *API) health(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]any{"status": "unhealthy", "database": "unreachable"})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"status": "healthy", "version": a.Version, "kra_mode": map[bool]string{true: "mock", false: "live"}[a.MockKRA],
+	writeJSON(w, 200, map[string]any{"status": "healthy", "version": a.Version, "kra_mode": a.kraMode(),
 		"timestamp": time.Now().UTC()})
 }
 

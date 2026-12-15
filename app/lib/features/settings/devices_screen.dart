@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/result_screen.dart';
 
 class DevicesScreen extends ConsumerWidget {
   const DevicesScreen({super.key});
@@ -25,7 +27,75 @@ class DevicesScreen extends ConsumerWidget {
       builder: (_) => const _AddDeviceSheet(),
     );
     if (form == null || !context.mounted) return;
-    if (await runAction(context, () async => (await ref.read(repoProvider).addDevice(form)).message)) _changed(ref);
+    if (!await confirm(context,
+        title: 'Register this device with KRA?',
+        message: 'KRA will be asked to initialise the device for your KRA PIN.',
+        action: 'Register',
+        details: [
+          ('Type', form['device_type'] == 'vscu' ? 'VSCU · virtual' : 'OSCU · online'),
+          ('Name', '${form['device_name'] ?? 'Generated'}'),
+          ('Serial', '${form['serial_number'] ?? 'Generated'}'),
+        ])) {
+      return;
+    }
+    if (!context.mounted) return;
+    try {
+      final r = await ref.read(repoProvider).addDevice(form);
+      _changed(ref);
+      if (!context.mounted) return;
+      final d = r.device;
+      showResult(
+        context,
+        ResultArgs(
+          kind: d.active ? ResultKind.success : ResultKind.pending,
+          title: d.active ? 'Device registered' : 'Device added',
+          message: r.message.isNotEmpty
+              ? r.message
+              : (d.active ? 'KRA initialised the device. You can issue invoices now.' : 'Activate it with KRA to start issuing invoices.'),
+          details: [('Name', d.name), ('Serial', d.serial), ('Type', d.typeLabel), ('Status', d.active ? 'Active' : 'Not active')],
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) toast(context, ApiException.from(e).message, error: true);
+    }
+  }
+
+  Future<void> _activate(BuildContext context, WidgetRef ref, Device d) async {
+    if (!await confirm(context,
+        title: 'Activate with KRA?',
+        message: 'KRA will be asked to initialise this device. Its serial must be registered with KRA for your PIN.',
+        action: 'Activate',
+        details: [('Name', d.name), ('Serial', d.serial)])) {
+      return;
+    }
+    if (!context.mounted) return;
+    try {
+      final msg = await ref.read(repoProvider).activateDevice(d.serial);
+      _changed(ref);
+      if (!context.mounted) return;
+      showResult(
+        context,
+        ResultArgs(
+          title: 'Device activated',
+          message: msg.isEmpty ? 'You can issue invoices with this device now.' : msg,
+          details: [('Name', d.name), ('Serial', d.serial), ('Type', d.typeLabel)],
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) toast(context, ApiException.from(e).message, error: true);
+    }
+  }
+
+  Future<void> _sync(BuildContext context, WidgetRef ref, Device d) async {
+    if (!await confirm(context,
+        title: 'Sync with KRA?',
+        message: 'The device\'s codes and settings will be refreshed from KRA.',
+        action: 'Sync',
+        details: [('Device', d.name)])) {
+      return;
+    }
+    if (!context.mounted) return;
+    if (await runAction(context, () => ref.read(repoProvider).syncDevice(d.id))) _changed(ref);
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref, Device d) async {
@@ -41,7 +111,12 @@ class DevicesScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (name == null || name.isEmpty || !context.mounted) return;
+    if (name == null || name.isEmpty || name == d.name || !context.mounted) return;
+    if (!await confirm(context, title: 'Rename device?', message: 'The name helps you tell devices apart. KRA identifies the device by its serial.', action: 'Rename',
+        details: [('From', d.name), ('To', name)])) {
+      return;
+    }
+    if (!context.mounted) return;
     if (await runAction(context, () => ref.read(repoProvider).renameDevice(d.id, name), done: 'Device renamed')) _changed(ref);
   }
 
@@ -91,12 +166,8 @@ class DevicesScreen extends ConsumerWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 14),
                   itemBuilder: (_, i) => _DeviceCard(
                     device: list[i],
-                    onSync: () async {
-                      if (await runAction(context, () => ref.read(repoProvider).syncDevice(list[i].id))) _changed(ref);
-                    },
-                    onActivate: () async {
-                      if (await runAction(context, () => ref.read(repoProvider).activateDevice(list[i].serial))) _changed(ref);
-                    },
+                    onSync: () => _sync(context, ref, list[i]),
+                    onActivate: () => _activate(context, ref, list[i]),
                     onRename: () => _rename(context, ref, list[i]),
                     onDelete: () => _delete(context, ref, list[i]),
                   ),

@@ -92,6 +92,14 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       helpText: 'Invoices to export',
     );
     if (range == null || !mounted) return;
+    if (!await confirm(context,
+        title: 'Export invoices?',
+        message: 'An Excel file of these invoices will be created for you to share.',
+        action: 'Export',
+        details: [('From', dateOnly(range.start)), ('To', dateOnly(range.end))])) {
+      return;
+    }
+    if (!mounted) return;
     await runAction(context, () async {
       final file = await ref.read(repoProvider).exportExcel(from: apiDay(range.start), to: apiDay(range.end));
       if (mounted) await shareFile(context, file, text: 'Invoices ${dateOnly(range.start)} – ${dateOnly(range.end)}');

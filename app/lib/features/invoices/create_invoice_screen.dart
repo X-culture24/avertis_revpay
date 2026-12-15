@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/api.dart';
 import '../../core/format.dart';
@@ -11,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/result_screen.dart';
 
 /// A line on the invoice being written. Prices exclude VAT, as on the server.
 class Line {
@@ -46,6 +46,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   final _tinKey = GlobalKey<FormFieldState<String>>();
   final List<Line> _lines = [];
   String _payment = 'CASH';
+  bool _done = false; // issued: leave without asking
   bool _busy = false;
 
   @override
@@ -76,6 +77,22 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       return;
     }
     if (_tinKey.currentState?.validate() == false) return;
+    final customer = _customer.text.trim();
+    final sandbox = ref.read(sessionProvider).value?.company?.sandbox ?? false;
+    if (!await confirm(context,
+        title: 'Issue this invoice?',
+        message: 'It will be sent to KRA straight away. An issued invoice cannot be edited; issue a credit note to reverse it.'
+            '${sandbox ? '\n\nSandbox: this is a test sent to KRA\'s sandbox, not a valid tax invoice.' : ''}',
+        action: 'Issue',
+        details: [
+          ('Customer', customer.isEmpty ? 'Walk-in customer' : customer),
+          ('Items', '${_lines.length}'),
+          ('Paid by', paymentTypes[_payment] ?? _payment),
+          ('Total', money((_net + _tax) / 100)),
+        ])) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final r = await ref.read(repoProvider).createInvoice({
@@ -87,9 +104,29 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       ref.invalidate(dashboardProvider);
       ref.invalidate(recentInvoicesProvider);
       if (!mounted) return;
-      final failed = r.invoice.status == InvoiceStatus.failed;
-      toast(context, r.message.isEmpty ? 'Invoice created' : r.message, error: failed);
-      context.pushReplacement('/invoices/${r.invoice.id}');
+      final inv = r.invoice;
+      final details = [
+        ('Customer', inv.customerLabel),
+        ('Amount', money(inv.total, currency: inv.currency)),
+        if (inv.receiptNo.isNotEmpty) ('KRA receipt', inv.receiptNo),
+        ('Invoice no.', inv.shortNumber),
+      ];
+      final (kind, title, message) = switch (inv.status) {
+        InvoiceStatus.confirmed => (ResultKind.success, 'Invoice approved', 'KRA approved your invoice. The receipt is ready to share.'),
+        InvoiceStatus.failed => (ResultKind.failed, 'KRA did not accept it',
+            r.message.isEmpty ? 'The invoice was saved. Open it to see why, then resend.' : r.message),
+        _ => (ResultKind.pending, 'Invoice saved', r.message.isEmpty ? 'It will be sent to KRA automatically.' : r.message),
+      };
+      _done = true;
+      showResult(
+        context,
+        ResultArgs(
+            kind: kind,
+            title: title,
+            message: '$message${sandbox ? '\n\nSandbox: not a valid tax invoice until your business is approved for KRA production.' : ''}',
+            details: details, primaryLabel: 'View invoice', primaryLocation: '/invoices/${inv.id}'),
+        replace: true,
+      );
     } catch (e) {
       if (!mounted) return;
       final err = ApiException.from(e);
@@ -103,9 +140,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _lines.isEmpty || _busy,
+      // While sending, stay; with items added, ask first.
+      canPop: _done || (_lines.isEmpty && !_busy),
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
+        if (didPop || _busy) return;
         if (await confirm(context, title: 'Discard invoice?', message: 'The items you added will be lost.', action: 'Discard', destructive: true) &&
             context.mounted) {
           Navigator.of(context).pop();

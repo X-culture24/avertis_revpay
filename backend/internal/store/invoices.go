@@ -7,19 +7,22 @@ import (
 	"github.com/X-culture24/avertis_revpay/backend/internal/model"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
 )
 
 const invoiceCols = `i.id, i.invoice_no, coalesce(i.receipt_no,''), i.device_id, i.company_id, i.tin, i.total_amount, i.tax_amount,
 	i.currency, i.customer_tin, i.customer_name, i.payment_type, i.receipt_type, i.transaction_type, coalesce(i.qr_code_data,''),
 	i.is_copy, coalesce(i.original_receipt_no,''), coalesce(i.internal_data,''), coalesce(i.receipt_signature,''), i.synced_at,
-	coalesce(i.error_message,''), i.status, i.transaction_date, i.retry_count, i.created_at, i.updated_at`
+	coalesce(i.error_message,''), i.status, i.transaction_date, i.retry_count, i.created_at, i.updated_at,
+	i.original_invoice_id, i.refund_reason`
 
 func scanInvoice(r pgx.Row) (model.Invoice, error) {
 	var v model.Invoice
 	err := r.Scan(&v.ID, &v.InvoiceNo, &v.ReceiptNo, &v.DeviceID, &v.CompanyID, &v.TIN, &v.TotalAmount, &v.TaxAmount,
 		&v.Currency, &v.CustomerTIN, &v.CustomerName, &v.PaymentType, &v.ReceiptType, &v.TransactionType, &v.QRCodeData,
 		&v.IsCopy, &v.OriginalReceiptNo, &v.InternalData, &v.ReceiptSignature, &v.SyncedAt,
-		&v.ErrorMessage, &v.Status, &v.TransactionDate, &v.RetryCount, &v.CreatedAt, &v.UpdatedAt)
+		&v.ErrorMessage, &v.Status, &v.TransactionDate, &v.RetryCount, &v.CreatedAt, &v.UpdatedAt,
+		&v.OriginalInvoiceID, &v.RefundReason)
 	return v, notFound(err)
 }
 
@@ -150,10 +153,12 @@ func (s *Store) CreateInvoice(ctx context.Context, db DB, v *model.Invoice) erro
 	v.ID = uuid.New()
 	err := db.QueryRow(ctx, `INSERT INTO kra_invoices (id, invoice_no, device_id, company_id, tin, total_amount, tax_amount,
 		currency, customer_tin, customer_name, payment_type, receipt_type, transaction_type, is_copy, original_receipt_no,
-		status, transaction_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULLIF($15,''),'pending',$16)
+		status, transaction_date, original_invoice_id, refund_reason)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULLIF($15,''),'pending',$16,$17,$18)
 		RETURNING created_at, updated_at`,
 		v.ID, v.InvoiceNo, v.DeviceID, v.CompanyID, v.TIN, v.TotalAmount, v.TaxAmount, v.Currency, v.CustomerTIN,
 		v.CustomerName, v.PaymentType, v.ReceiptType, v.TransactionType, v.IsCopy, v.OriginalReceiptNo, v.TransactionDate,
+		v.OriginalInvoiceID, v.RefundReason,
 	).Scan(&v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		return err
@@ -170,6 +175,18 @@ func (s *Store) CreateInvoice(ctx context.Context, db DB, v *model.Invoice) erro
 		}
 	}
 	return nil
+}
+
+// CreditedTotal locks the sale invoice and returns the total of the credit
+// notes already issued against it (failed ones do not count).
+func (s *Store) CreditedTotal(ctx context.Context, db DB, saleID uuid.UUID) (decimal.Decimal, error) {
+	if _, err := db.Exec(ctx, `SELECT 1 FROM kra_invoices WHERE id=$1 FOR UPDATE`, saleID); err != nil {
+		return decimal.Zero, err
+	}
+	var total decimal.Decimal
+	err := db.QueryRow(ctx, `SELECT coalesce(sum(total_amount),0) FROM kra_invoices
+		WHERE original_invoice_id=$1 AND transaction_type='refund' AND status <> 'failed'`, saleID).Scan(&total)
+	return total, err
 }
 
 // SaveKRAResult records what KRA said about an invoice.

@@ -35,8 +35,8 @@ func (s *Store) Stats(ctx context.Context, companyID uuid.UUID, monthStart, dayS
 	var st Stats
 	err := s.Pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status='confirmed'), count(*) FILTER (WHERE status='failed'),
 		count(*) FILTER (WHERE status IN ('pending','sent','retry')),
-		coalesce(sum(total_amount) FILTER (WHERE status='confirmed'),0), coalesce(sum(tax_amount) FILTER (WHERE status='confirmed'),0),
-		coalesce(sum(total_amount) FILTER (WHERE status='confirmed' AND created_at >= $2),0),
+		coalesce(sum(CASE WHEN transaction_type='refund' THEN -total_amount ELSE total_amount END) FILTER (WHERE status='confirmed'),0), coalesce(sum(CASE WHEN transaction_type='refund' THEN -tax_amount ELSE tax_amount END) FILTER (WHERE status='confirmed'),0),
+		coalesce(sum(CASE WHEN transaction_type='refund' THEN -total_amount ELSE total_amount END) FILTER (WHERE status='confirmed' AND created_at >= $2),0),
 		count(*) FILTER (WHERE created_at >= $3)
 		FROM kra_invoices WHERE company_id=$1`, companyID, monthStart, dayStart).Scan(
 		&st.TotalInvoices, &st.SuccessfulInvoices, &st.FailedInvoices, &st.PendingInvoices,
@@ -92,8 +92,8 @@ func (s *Store) Summary(ctx context.Context, companyID uuid.UUID, from, to time.
 	var x Summary
 	err := s.Pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status='confirmed'), count(*) FILTER (WHERE status='failed'),
 		count(*) FILTER (WHERE status IN ('pending','sent','retry')),
-		coalesce(sum(total_amount) FILTER (WHERE status='confirmed'),0), coalesce(sum(tax_amount) FILTER (WHERE status='confirmed'),0),
-		coalesce(avg(total_amount) FILTER (WHERE status='confirmed'),0)
+		coalesce(sum(CASE WHEN transaction_type='refund' THEN -total_amount ELSE total_amount END) FILTER (WHERE status='confirmed'),0), coalesce(sum(CASE WHEN transaction_type='refund' THEN -tax_amount ELSE tax_amount END) FILTER (WHERE status='confirmed'),0),
+		coalesce(avg(total_amount) FILTER (WHERE status='confirmed' AND transaction_type<>'refund'),0)
 		FROM kra_invoices WHERE company_id=$1 AND created_at >= $2 AND created_at < $3`, companyID, from, to).Scan(
 		&x.Invoices, &x.Confirmed, &x.Failed, &x.Pending, &x.Revenue, &x.Tax, &x.Average)
 	if err != nil {
@@ -101,7 +101,7 @@ func (s *Store) Summary(ctx context.Context, companyID uuid.UUID, from, to time.
 	}
 	x.Average = x.Average.Round(2)
 	rows, err := s.Pool.Query(ctx, `SELECT to_char(created_at AT TIME ZONE 'Africa/Nairobi', 'YYYY-MM-DD'), count(*),
-		coalesce(sum(total_amount) FILTER (WHERE status='confirmed'),0), coalesce(sum(tax_amount) FILTER (WHERE status='confirmed'),0)
+		coalesce(sum(CASE WHEN transaction_type='refund' THEN -total_amount ELSE total_amount END) FILTER (WHERE status='confirmed'),0), coalesce(sum(CASE WHEN transaction_type='refund' THEN -tax_amount ELSE tax_amount END) FILTER (WHERE status='confirmed'),0)
 		FROM kra_invoices WHERE company_id=$1 AND created_at >= $2 AND created_at < $3 GROUP BY 1 ORDER BY 1`, companyID, from, to)
 	if err != nil {
 		return x, err
@@ -120,16 +120,17 @@ func (s *Store) Summary(ctx context.Context, companyID uuid.UUID, from, to time.
 		WHERE company_id=$1 AND created_at >= $2 AND created_at < $3 GROUP BY 1 ORDER BY 2 DESC`); err != nil {
 		return x, err
 	}
-	if x.ByPayment, err = group(`SELECT payment_type, count(*), coalesce(sum(total_amount),0) FROM kra_invoices
+	if x.ByPayment, err = group(`SELECT payment_type, count(*), coalesce(sum(CASE WHEN transaction_type='refund' THEN -total_amount ELSE total_amount END),0) FROM kra_invoices
 		WHERE company_id=$1 AND created_at >= $2 AND created_at < $3 AND status='confirmed' GROUP BY 1 ORDER BY 3 DESC`); err != nil {
 		return x, err
 	}
-	if x.ByTaxType, err = group(`SELECT it.tax_type, count(DISTINCT i.id), coalesce(sum(it.tax_amount),0)
+	if x.ByTaxType, err = group(`SELECT it.tax_type, count(DISTINCT i.id), coalesce(sum(CASE WHEN i.transaction_type='refund' THEN -it.tax_amount ELSE it.tax_amount END),0)
 		FROM kra_invoice_items it JOIN kra_invoices i ON i.id=it.invoice_id
 		WHERE i.company_id=$1 AND i.created_at >= $2 AND i.created_at < $3 AND i.status='confirmed' GROUP BY 1 ORDER BY 1`); err != nil {
 		return x, err
 	}
-	rows, err = s.Pool.Query(ctx, `SELECT it.item_name, sum(it.quantity), sum(it.total_price + it.tax_amount)
+	rows, err = s.Pool.Query(ctx, `SELECT it.item_name, sum(CASE WHEN i.transaction_type='refund' THEN -it.quantity ELSE it.quantity END),
+		sum(CASE WHEN i.transaction_type='refund' THEN -(it.total_price + it.tax_amount) ELSE it.total_price + it.tax_amount END)
 		FROM kra_invoice_items it JOIN kra_invoices i ON i.id=it.invoice_id
 		WHERE i.company_id=$1 AND i.created_at >= $2 AND i.created_at < $3 AND i.status='confirmed'
 		GROUP BY 1 ORDER BY 3 DESC LIMIT 10`, companyID, from, to)
@@ -173,7 +174,7 @@ func (s *Store) Reports(ctx context.Context, companyID uuid.UUID, reportType str
 func (s *Store) GenerateReport(ctx context.Context, companyID uuid.UUID, reportType string, from, to time.Time) (Report, error) {
 	rows, err := s.Pool.Query(ctx, `WITH inv AS (
 			SELECT count(*) n, count(*) FILTER (WHERE status='confirmed') ok, count(*) FILTER (WHERE status='failed') bad,
-				coalesce(sum(total_amount) FILTER (WHERE status='confirmed'),0) val, coalesce(sum(tax_amount) FILTER (WHERE status='confirmed'),0) tax
+				coalesce(sum(CASE WHEN transaction_type='refund' THEN -total_amount ELSE total_amount END) FILTER (WHERE status='confirmed'),0) val, coalesce(sum(CASE WHEN transaction_type='refund' THEN -tax_amount ELSE tax_amount END) FILTER (WHERE status='confirmed'),0) tax
 			FROM kra_invoices WHERE company_id=$1 AND created_at >= $3 AND created_at <= $4),
 		ack AS (SELECT count(*) n FROM kra_api_logs WHERE company_id=$1 AND request_type='sales' AND status_code=200
 			AND created_at >= $3 AND created_at <= $4)
